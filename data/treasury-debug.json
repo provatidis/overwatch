@@ -2,148 +2,147 @@
  "current": {
   "OP Mainnet-OwnTokens": 0,
   "Arbitrum-OwnTokens": 0,
-  "Ethereum-OwnTokens": 7462096.98213,
-  "Ethereum": 4664289.53217,
+  "Ethereum-OwnTokens": 7839849.81328,
   "Polygon": 0,
-  "OP Mainnet": 513784.73526,
-  "Arbitrum": 269677.14176,
-  "OwnTokens": 7462096.98213
+  "Ethereum": 4665241.45457,
+  "OP Mainnet": 513717.65516,
+  "Arbitrum": 272487.7929,
+  "OwnTokens": 7839849.81328
  },
  "last": {
   "OP Mainnet-OwnTokens": {
    "tvl": {
-    "date": 1796473151,
+    "date": 1796559491,
     "totalLiquidityUSD": 0
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {}
    },
-   "days": 1299
+   "days": 1300
   },
   "Arbitrum-OwnTokens": {
    "tvl": {
-    "date": 1796473151,
+    "date": 1796559491,
     "totalLiquidityUSD": 0
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {}
    },
-   "days": 1313
+   "days": 1314
   },
   "Ethereum-OwnTokens": {
    "tvl": {
-    "date": 1796473151,
-    "totalLiquidityUSD": 7462096
+    "date": 1796559491,
+    "totalLiquidityUSD": 7839849
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {
-     "THALES": 7462096.98213
+     "THALES": 7839849.81328
     }
    },
-   "days": 1299
-  },
-  "Ethereum": {
-   "tvl": {
-    "date": 1796473151,
-    "totalLiquidityUSD": 4664289
-   },
-   "tokens": {
-    "date": 1796473151,
-    "tokens": {
-     "USDT": 777045.71271,
-     "USDC": 1334833.48592,
-     "SAFE": 589.53267,
-     "GRT": 318.456,
-     "ZKJ": 0.49571,
-     "AUSDC": 265.93906,
-     "MTV": 0.08664,
-     "EETH": 0,
-     "CVX": 0.5385,
-     "SNX": 6.75227,
-     "WETH": 341356.48513,
-     "CRV": 85.05249,
-     "ZRX": 0,
-     "DRV": 310.0549,
-     "GRG": 0.00119,
-     "SPK": 60.21789,
-     "YFTE": 0.04013,
-     "USDTB": 0.0001,
-     "ZIK": 0.06804,
-     "MUSD": 0.0001,
-     "HEX": 0.00038,
-     "ASNX": 0.13687,
-     "OVER": 2209416.47546
-    }
-   },
-   "days": 1299
+   "days": 1300
   },
   "Polygon": {
    "tvl": {
-    "date": 1796473151,
+    "date": 1796559491,
     "totalLiquidityUSD": 0
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {}
    },
-   "days": 1299
+   "days": 1300
+  },
+  "Ethereum": {
+   "tvl": {
+    "date": 1796559491,
+    "totalLiquidityUSD": 4665241
+   },
+   "tokens": {
+    "date": 1796559491,
+    "tokens": {
+     "USDT": 777248.06303,
+     "USDC": 1334661.04127,
+     "SAFE": 598.58542,
+     "GRT": 356.44712,
+     "ZKJ": 0.65631,
+     "MTV": 0.0873,
+     "EETH": 0,
+     "CVX": 0.55098,
+     "SNX": 7.17738,
+     "WETH": 354210.63578,
+     "CRV": 86.1739,
+     "ZRX": 0,
+     "GRG": 0.00166,
+     "SPK": 63.09267,
+     "USDTB": 0.0001,
+     "ZIK": 0.07008,
+     "MUSD": 0.0001,
+     "HEX": 0.00037,
+     "AUSDC": 265.70095,
+     "ASNX": 0.1451,
+     "DRV": 351.17766,
+     "OVER": 2197391.84739
+    }
+   },
+   "days": 1300
   },
   "OP Mainnet": {
    "tvl": {
-    "date": 1796473151,
-    "totalLiquidityUSD": 513784
+    "date": 1796559491,
+    "totalLiquidityUSD": 513717
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {
-     "ETH": 15060.81712,
-     "OP": 0.64538,
-     "USDC": 162141.6044,
-     "USDT": 139137.3513,
-     "WETH": 13321.87041,
-     "VELO": 2.11535,
-     "GRG": 0.00239,
-     "OPP": 0.00949,
-     "S*USDC": 10.04078,
-     "OVER": 184110.27864
+     "ETH": 15644.97358,
+     "OP": 0.71247,
+     "USDC": 162124.70602,
+     "USDT": 139165.96697,
+     "WETH": 13660.83152,
+     "VELO": 2.14078,
+     "GRG": 0.00332,
+     "OPP": 0.00991,
+     "S*USDC": 10.04205,
+     "OVER": 183108.26854
     }
    },
-   "days": 1299
+   "days": 1300
   },
   "Arbitrum": {
    "tvl": {
-    "date": 1796473151,
-    "totalLiquidityUSD": 269677
+    "date": 1796559491,
+    "totalLiquidityUSD": 272487
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {
-     "ETH": 14992.10373,
-     "ARB": 1042.55466,
-     "WETH": 48108.75723,
-     "USDC": 115544.55976,
-     "WBTC": 12661.86056,
-     "OVER": 77320.79308,
-     "AMC": 6.51273
+     "ETH": 15535.99444,
+     "ARB": 1234.61605,
+     "WETH": 49911.85591,
+     "USDC": 115530.20903,
+     "WBTC": 13368.36528,
+     "OVER": 76899.9789,
+     "AMC": 6.77329
     }
    },
-   "days": 1313
+   "days": 1314
   },
   "OwnTokens": {
    "tvl": {
-    "date": 1796473151,
-    "totalLiquidityUSD": 7462096
+    "date": 1796559491,
+    "totalLiquidityUSD": 7839849
    },
    "tokens": {
-    "date": 1796473151,
+    "date": 1796559491,
     "tokens": {
-     "THALES": 7462096.98213
+     "THALES": 7839849.81328
     }
    },
-   "days": 1313
+   "days": 1314
   }
  }
 }
