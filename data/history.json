@@ -5575,5 +5575,290 @@
     }
    ]
   }
+ },
+ {
+  "date": "2026-12-14",
+  "price": 0.154647,
+  "mcap": 8147257.350046861,
+  "treasuryStable": 2470703,
+  "def": 4,
+  "poolUsdc": 419719,
+  "bettingUsdc": 746626,
+  "bettingOver": 1382224,
+  "circulating": 52682822,
+  "burned": 16737178,
+  "buybackInventory": 104830,
+  "float": 33555589,
+  "treasuryOver": 15112475,
+  "poolOver": 655280,
+  "adminOver": 2120723,
+  "houseOver": 19022402,
+  "walletStable": 2316660,
+  "gamesUsdc": 127123,
+  "gamesOver": 406980,
+  "eth": [
+   262.758,
+   220.889,
+   25.798
+  ],
+  "btc": [
+   0.2966,
+   1.9192,
+   0.0324
+  ],
+  "ethPrice": 1432.17,
+  "btcPrice": 46515,
+  "liquidityUsd": 574006,
+  "volume24h": 17328,
+  "checks": {
+   "bankroll": "good",
+   "trend": "pending",
+   "cover": "good",
+   "rate": "good",
+   "houseOver": "watch"
+  },
+  "houseTransfers": {
+   "blocks": {
+    "ethereum": {
+     "number": 26630963,
+     "hash": "0xb7247261cf0c2b1177c9f89d925e798e0eb4157f435db2273ba64d60d45e9201",
+     "timestamp": 1797280727
+    },
+    "optimism": {
+     "number": 160840757,
+     "hash": "0x7e30c09ae0172b22dd84cefba40267bf9f31f1355827ab4131f03d46cf45c2bc",
+     "timestamp": 1797280291
+    },
+    "arbitrum": {
+     "number": 533335969,
+     "hash": "0xf63ee0a2590ed6c9b3fc495cfa510289e09e562ea13086786e694a106aa52395",
+     "timestamp": 1797280683
+    },
+    "base": {
+     "number": 70449720,
+     "hash": "0xc4bbc715637c753b2921609822db96036e8f8725d2e0a2ea991de2d26dc92876",
+     "timestamp": 1797280319
+    }
+   },
+   "startDate": "2026-11-23",
+   "asOf": 1797281595,
+   "ownersByChain": {
+    "ethereum": [
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa"
+    ],
+    "optimism": [
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa",
+     "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8"
+    ],
+    "arbitrum": [
+     "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa"
+    ],
+    "base": [
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0xd5679539c29eebe69347ace5deef867b19dba7b7",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa",
+     "0xf334412b96fe4a9fc0a93d6297574a3b30217e64"
+    ]
+   },
+   "internalByChain": {
+    "ethereum": [
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa"
+    ],
+    "optimism": [
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0x278a57140870e8d697a2bf7321ffd212c4243adc",
+     "0x4ab51a404e6d37141b08b872a3382406b227fea7",
+     "0x4bace3b2bc955c11166e35673c71be1593b42f80",
+     "0x59a7a8ae9d58d69a69b6a24770ec771110647226",
+     "0x5c4618768a9332a09470ce5bfda5308985ef2a19",
+     "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "0xbdfc7030f4e1d9e0b0f3054c1a7af1384e42ec28",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa",
+     "0xe16b8a01490835ec1e76babbb3cadd8921b32001",
+     "0xec5757736e10500cc243a1b43a41bb973717298e",
+     "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+     "0xf2680aa6a4d9e354a3c65df035552a7f708ba0ca",
+     "0xf8c6314408bf0d9b0f790b1ff88fdf4b29097af2",
+     "0xff8cf5abf583d0979c0b9c35d62dd1fd52cce7c7"
+    ],
+    "arbitrum": [
+     "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+     "0x02d0123a89ae6ef27419d5ebb158d1ed4cf24fa3",
+     "0x0be99020775d3a13c7649ee04a496bcc045d0ea6",
+     "0x0ecf98bf910dcaed357ec42cb29f12a7a280636b",
+     "0x15ec8d1dfe47a2c4818dfde8db2738af48d26012",
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0x32f8a20d5dc44f0fda0e968e128afee6f2380364",
+     "0x94f1834c60504d6ef01a74d8b7605ef61ac21c9d",
+     "0xa9d5789824abc53d52224ba6d4ef6d41e99d8699",
+     "0xb444b352c3f070bc4419ec732b5555847f477ab2",
+     "0xc5f5186b46c84bf63a9e166bfa2175d9bc391ce2",
+     "0xc9df7fe74ff692d3c4d8259b9ad42f17a93e022b",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa",
+     "0xe92b4c614b04c239d30c31a7ea1290addcb8217d"
+    ],
+    "base": [
+     "0x1500b398ad5f6a0ada60d1f2b433126bbfe9b0fc",
+     "0x1777c6d588fd931751762836811529c0073d6376",
+     "0x18a852273002cc23264b4b0d7eed7a171509fc63",
+     "0x19d241c01081a708522d89bb0d847c3bfb3547a1",
+     "0x1e20b82a849da8797b775b4f3c97119d67198dc4",
+     "0x2c1443084574a3bd3d61c00ad7fc504ed3703ec2",
+     "0x6848f001dddb4442d352c495c7b4a231e3889b70",
+     "0x72ae32f99362d7906a83f0f50bebc0c4bd84b8fd",
+     "0x85b827d133fedc36b844b20f4a198da583b25baa",
+     "0x8b09fc184ee075270244ad33fef2b153e37911a0",
+     "0xab487c74bd9fb88cea5d39f25c6a15c4a7734055",
+     "0xb4199dc163f3206643649e117a816ad0decb6c3b",
+     "0xd5679539c29eebe69347ace5deef867b19dba7b7",
+     "0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa",
+     "0xf334412b96fe4a9fc0a93d6297574a3b30217e64"
+    ]
+   },
+   "inventoryRaw": {
+    "optimism": "104830440004673417033953",
+    "base": "0"
+   },
+   "boughtRaw": "295313361167706745241443",
+   "burnedRaw": "1250000000000000000000000",
+   "events": [
+    {
+     "chain": "optimism",
+     "block": 160796014,
+     "txHash": "0xe4cddbcb6450c7d41fae9c27493e1225884718373c9a7bee2e8a26a7474588d4",
+     "logIndex": 11,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1274854518274566965084",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160799738,
+     "txHash": "0x881ffbb02c3b4cad6d8bebca0ec9e51938fb60923d6f17069e69820aca822bbd",
+     "logIndex": 31,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1279624097461149753520",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160803462,
+     "txHash": "0x7eca1d957028eb6c4599780a219c605c2a1cc38fdc9294979362928b6b1e6bcd",
+     "logIndex": 1,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1285148606317507709533",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160807186,
+     "txHash": "0x12aa7f6dd67970e7767c3e423ae5cb8ea8ecec52dc42b12f84d49d2b37f4288a",
+     "logIndex": 9,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1289111863765140320204",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160810910,
+     "txHash": "0xcac1378400638a3785f1fdf3e48a44e92e4011aafb2767b64ab61f45636b48f8",
+     "logIndex": 2,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1291672528955822528310",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160814634,
+     "txHash": "0xeed75ea5806dca3625896cdfa87aea4544a027d391c2fb73243bb40bbab7f3c3",
+     "logIndex": 51,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1293402752855605437037",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160818358,
+     "txHash": "0x6b56500ac6283470aa6ed4832c7331a0b3618d9e1d97a0eb3efb3bd267e4c007",
+     "logIndex": 7,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1295391871994293099249",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160822080,
+     "txHash": "0x8bf63f337f77cf7b0e69e2654ac56b777eb09bb56a0a622ceebf0a6dc6de0e7b",
+     "logIndex": 3,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1296701112007916811372",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160825804,
+     "txHash": "0x43758046276e9a29911ad16004f8018badeae96f9093c2002f32b704334bccb1",
+     "logIndex": 33,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1291176749362771780448",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160829528,
+     "txHash": "0x1e5981d8bff6ff80655e62dd022865ffbc25871409341c7268dc49d1ec5643dc",
+     "logIndex": 10,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1293226835892963115947",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160833252,
+     "txHash": "0xf279b836b7a6cfae17f076e6f2df9280bbee37440526f8aea4cdbfef583fcf91",
+     "logIndex": 1,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1279444402527242774302",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160836976,
+     "txHash": "0xce52e67e6a9f3cfde0c292137466f858967296ed0f39a2fe1b68968b5222cb55",
+     "logIndex": 22,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1277422284598285428018",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160840700,
+     "txHash": "0x31f8713a71d7776e5e707b4630fd94e3dc7b344e21d1970477819b23002c31f2",
+     "logIndex": 1,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1270304130632635034274",
+     "kind": "purchase"
+    }
+   ]
+  }
  }
 ]
