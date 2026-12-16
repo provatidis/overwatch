@@ -14,6 +14,7 @@ const lc = a => a.toLowerCase();
 const SAFE = '0xdac09f37e132d91b962f30e6ec40d2d08b82b0fa';
 const TRE = '0x1777c6d588fd931751762836811529c0073d6376';
 const BRIDGE = lc(OVER.locked.ethereum[0]);
+const SIGNERS = [1, 2, 3, 4].map(n => '0x' + ('5' + n).repeat(20));   // people who sign for Overtime's multisigs
 const idx = chain => Object.keys(OVER.tokens).indexOf(chain);
 // Pool kinds: the USDC and OVER pools, and the ETH and BTC ones (HOUSE.otherPools).
 const KIND = { usdc: 1, over: 2, eth: 3, btc: 4 };
@@ -70,6 +71,14 @@ export function makeWorld(over = {}) {
     otherDefault: { eth: 15, btc: 0.2 },      // default round, per pool
     otherBets: [{ held: 0.5, stake: 0.1 }, { held: 0, stake: 0.05 }],
     prices: { eth: 1700, btc: 60_000 },
+    // Who controls what: Safe multisigs (signers and threshold), contracts' owner(), and the
+    // upgrade key (EIP-1967 admin) of proxies that have no owner() of their own.
+    safes: {
+      ethereum: { [SAFE]: { signers: SIGNERS.slice(0, 3), threshold: 2 } },
+      ...Object.fromEntries(['optimism', 'arbitrum', 'base'].map(c => [c, { '0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8': { signers: [SIGNERS[0], SIGNERS[1], SIGNERS[3]], threshold: 2 } }]))
+    },
+    owned: {},                       // { chain: { contract: owner } }
+    upgradeKeys: {},                 // { chain: { proxy: admin } }
     fail: new Set(),                 // e.g. 'buybacks', 'revenue-empty', 'revenue-stale', 'gov-empty', 'pool-usdc', 'bridge'
     issues: [],                      // what the job posted to GitHub
     ...over
@@ -192,6 +201,14 @@ export function makeWorld(over = {}) {
   // Answers one call; returns a 32-byte hex result, or throws to stand for a revert.
   function answer(c, to, data) {
     to = lc(to);
+    const safe = (w.safes[c] || {})[to];
+    if (safe && w.fail.has('signers')) throw new Error('execution reverted');
+    if (safe && data === '0xa0e67e2b') return word(32) + word(safe.signers.length).slice(2) + safe.signers.map(a => a.slice(2).padStart(64, '0')).join('');
+    if (safe && data === '0xe75235b8') return word(safe.threshold);
+    if (data === '0x8da5cb5b' && (w.owned[c] || {})[to]) {
+      if (w.fail.has('owners')) throw new Error('execution reverted');
+      return '0x' + w.owned[c][to].slice(2).padStart(64, '0');
+    }
     const kindOf = a => (lc(OVER.bettingPools[c] ? OVER.bettingPools[c].pool : '') === a ? 'usdc' : lc(OVER.overPools[c] || '') === a ? 'over' : otherPoolKind(c, a));
     const kind = kindOf(to);
     const other = kind === 'eth' || kind === 'btc';
@@ -268,7 +285,8 @@ export function makeWorld(over = {}) {
         const a = slot === IMPL_SLOT ? w.impl(kind, c) : slot === ADMIN_SLOT ? proxyAdmin(kind, c) : '0x0';
         return rpc('0x' + a.slice(2).padStart(64, '0'));
       }
-      return rpc(word(0));
+      const key = slot === ADMIN_SLOT && (w.upgradeKeys[c] || {})[lc(addr)];
+      return rpc(key ? '0x' + key.slice(2).padStart(64, '0') : word(0));
     }
     const { to, data } = req.params[0];
     if (lc(to) === MULTICALL3) {
@@ -297,4 +315,4 @@ export async function runDay(w, outDir, dayOffset = 0) {
 }
 
 export const tempDir = () => mkdtemp(path.join(tmpdir(), 'overwatch-'));
-export const ADDR = { SAFE, TRE };
+export const ADDR = { SAFE, TRE, SIGNERS };

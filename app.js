@@ -1,5 +1,5 @@
 // OVER watch page. Reads the daily snapshot (data/latest.json) and a live price.
-import { ANNOTATIONS, CHAIN_NAMES, EXPLORERS, OVER, HOUSE, DEAD, METHOD_CHANGE } from './lib/config.js';
+import { ANNOTATIONS, CHAIN_NAMES, EXPLORERS, OVER, HOUSE, DEAD, METHOD_CHANGE, treasuryFor } from './lib/config.js';
 import { money, tokens, coins, axisMoney, axisTokens, pct, fmtDate, shortMonth, ok } from './lib/format.js';
 import {
   DAY, dailySeries, fromPairs, parseTreasury, treasuryFromRows, readingsFromHistory, overReadingsFromHistory, completeDays, aggregate, periodStart,
@@ -647,7 +647,7 @@ function renderSupply() {
   const bettingPools = [...Object.values(cap.usdc || {}), ...Object.values(cap.over || {})].flatMap(v => (v && v.pools ? v.pools.map(p => p.address) : []));
   const admins = Object.values((state.data.admin && state.data.admin.chains) || {}).flatMap(o => Object.keys(o));
   const gameAddrs = Object.values(HOUSE.games).flatMap(g => Object.values(g));
-  const skip = new Set([...DEAD, ...OVER.treasury, ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools), ...bettingPools, ...admins, ...gameAddrs].map(a => a.toLowerCase()));
+  const skip = new Set([...DEAD, ...treasuryFor(), ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools), ...bettingPools, ...admins, ...gameAddrs].map(a => a.toLowerCase()));
   const swapOn = chain => OVER.swapContracts[chain];
   const isWallet = h => !h.contract || /7702|DeleGator/i.test(h.name || '');
   const listed = [];

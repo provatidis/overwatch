@@ -33,7 +33,7 @@ test('a normal first run publishes everything and alerts nothing', async () => {
     }
   });
   assert.equal(r.history.at(-1).bettingUsdc, 656_300);
-  assert.equal(r.history.at(-1).def, 5);
+  assert.equal(r.history.at(-1).def, 6);
   assert.equal(r.history.at(-1).houseOver, 16_462_617);
   assert.equal(r.history.at(-1).swapOver, 0);
   assert.equal(r.stats.lastT, Math.floor(T0 / DAY) * DAY - DAY); // today is left out
@@ -463,7 +463,7 @@ test('the THALES swap contracts count as house OVER: a top-up is not an outflow,
   assert.equal(first.next.supply.swapOver, 150_000);
   assert.equal(Math.round(first.next.supply.house), 16_462_617 + 150_000);
   assert.equal(Math.round(first.next.supply.float), 53_933_062 - 16_462_617 - 150_000);
-  assert.deepEqual([first.history.at(-1).def, first.history.at(-1).swapOver, first.history.at(-1).houseOver], [5, 150_000, 16_612_617]);
+  assert.deepEqual([first.history.at(-1).def, first.history.at(-1).swapOver, first.history.at(-1).houseOver], [6, 150_000, 16_612_617]);
   assert.ok(first.history.at(-1).houseTransfers.ownersByChain.optimism.includes(swap));
   // The swap contracts aren't outside holders.
   assert.ok(!first.next.supply.wallets.some(x => Object.values(OVER.swapContracts).includes(x.address)));
@@ -482,6 +482,7 @@ test('the THALES swap contracts count as house OVER: a top-up is not an outflow,
   assert.deepEqual(events.map(e => [e.kind, e.from, e.to]), [['internal', ADDR.TRE, swap], ['external', swap, user]]);
   assert.match(r.next.alertDetail.houseOver, /Internal transfer · 300,000 OVER · Optimism · treasury to THALES swap contract/);
   assert.match(r.next.alertDetail.houseOver, /1 THALES swap payout totaling 20,000 OVER/);
+  assert.equal(r.history.at(-1).houseOwned, undefined);   // a swapper isn't looked up
   assert.equal(w.issues.length, 0);
 
   // A failed read of the contracts withholds float and the grade, and never counts as zero.
@@ -525,4 +526,53 @@ test('readings from before the swap contracts were counted restart the compariso
   const next = await runDay(w, dir, 2);
   assert.equal(check(next, 'houseOver').state, 'good');
   assert.equal(next.stats.overBase.t, Date.parse(r.history.at(-1).date) / 1000);
+});
+
+test('OVER sent to an address Overtime controls is labelled, and still counted until it is on the house list', async () => {
+  const w = makeWorld({ autoBuy: false }), dir = await tempDir();
+  const admin = w.adminOwner, [s1, s2] = ADDR.SIGNERS;
+  const contract = '0x' + 'c1'.repeat(20), proxy = '0x' + 'c2'.repeat(20), key = '0x' + 'c3'.repeat(20);
+  const ourSafe = '0x' + 'c4'.repeat(20), theirSafe = '0x' + 'c5'.repeat(20), wallet = '0x' + 'c6'.repeat(20), theirs = '0x' + 'c7'.repeat(20);
+  w.owned.optimism = { [contract]: admin, [key]: admin, [theirs]: '0x' + 'd0'.repeat(20) };
+  w.upgradeKeys.optimism = { [proxy]: key };
+  w.safes.optimism[ourSafe] = { signers: [s1, s2, '0x' + 'd1'.repeat(20)], threshold: 2 };      // Overtime's signers can move it alone
+  w.safes.optimism[theirSafe] = { signers: [s1, '0x' + 'd2'.repeat(20), '0x' + 'd3'.repeat(20)], threshold: 2 };
+  const first = await runDay(w, dir, 0);
+  assert.deepEqual(first.next.errors, []);
+  assert.deepEqual(first.next.control.signers, [...ADDR.SIGNERS].sort());
+  assert.equal(first.next.control.safes.length, 4);          // the treasury Safe and three admin multisigs
+  assert.equal(first.history.at(-1).houseOwned, undefined);
+
+  const sent = [[contract, 300_000], [proxy, 20_000], [ourSafe, 10_000], [theirSafe, 5_000], [wallet, 4_000], [theirs, 1_000]];
+  for (const [to, amount] of sent) { w.wallets.optimism[ADDR.TRE] -= amount; w.transfer('optimism', 1, ADDR.TRE, to, amount); }
+  const r = await runDay(w, dir, 1);
+  assert.deepEqual(r.next.errors, []);
+  assert.deepEqual(r.history.at(-1).houseOwned, [
+    { chain: 'optimism', address: contract, how: 'owner', by: 'admin multisig' },
+    { chain: 'optimism', address: proxy, how: 'upgrade key', by: 'admin multisig' },
+    { chain: 'optimism', address: ourSafe, how: 'signers', by: 'signers' }
+  ]);
+  // The label changes no figure: all 340K still counts as outflow.
+  const c = check(r, 'houseOver');
+  assert.equal(c.state, 'alert');
+  assert.ok(Math.abs(c.value - -340_000 / 16_462_617) < 1e-9);
+  assert.match(c.text, /Of the transfers out, 330K OVER went to addresses Overtime controls that aren’t counted as house OVER, so that part may not have reached the market\./);
+  const detail = r.next.alertDetail.houseOver;
+  assert.match(detail, /Transfer to an address Overtime controls · 300,000 OVER · Optimism · 0x1777…6376 → 0xc1c1…c1c1 · owned by Overtime’s admin multisig, not counted as house OVER/);
+  assert.match(detail, /20,000 OVER · Optimism · 0x1777…6376 → 0xc2c2…c2c2 · upgrade key held by Overtime’s admin multisig, not counted/);
+  assert.match(detail, /10,000 OVER · Optimism · 0x1777…6376 → 0xc4c4…c4c4 · a multisig Overtime’s signers control, not counted/);
+  assert.equal((detail.match(/Transfer to an untracked address/g) || []).length, 3);
+  // The alert says it up front.
+  assert.equal(w.issues.length, 1);
+  assert.match(w.issues[0].body, /330K OVER went to addresses Overtime controls/);
+  // The page gets the same labels from the compact history.
+  const published = JSON.parse(await readFile(path.join(dir, 'browser-history.json'), 'utf8'));
+  assert.deepEqual(published.at(-1).houseOwned, r.history.at(-1).houseOwned);
+
+  // A failed lookup leaves the receipts unlabelled and the grade as it was.
+  w.fail.add('signers');
+  const again = await runDay(w, dir, 1);
+  assert.ok(again.next.errors.some(e => /^Overtime signers: /.test(e)));
+  assert.deepEqual(again.next.control, r.next.control);          // carried over
+  assert.equal(check(again, 'houseOver').value, c.value);
 });

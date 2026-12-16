@@ -275,6 +275,28 @@ test('readings from before the swap contracts were counted are never compared wi
   assert.match(graded.overEvidence.float[0], /since the previous reading and over this check, 21 Nov 2026 to 22 Nov 2026.*−10,000 OVER/);
 });
 
+test('a transfer to an address Overtime controls is labelled; the grade still counts it', () => {
+  const base = swapRow('2026-11-20'), mine = address(0xaa), other = address(0xbb);
+  const next = swapRow('2026-11-21', { treasuryOver: 14_650_000 });
+  next.houseTransfers.events = [{ ...transfer('external', 300_000, 'optimism', 0), to: mine }, { ...transfer('external', 50_000, 'optimism', 1), to: other }];
+  const plain = houseGrade(base, next);
+  assert.equal(plain.state, 'watch');
+  assert.doesNotMatch(plain.text, /Overtime controls/);
+  next.houseOwned = [{ chain: 'optimism', address: mine, how: 'owner', by: 'admin multisig' }];
+  const c = houseGrade(base, next);
+  assert.deepEqual([c.state, c.value], [plain.state, plain.value]);
+  assert.match(c.text, /was 350K OVER \(1\.90% of starting house holdings\) from 20 Nov 2026 to 21 Nov 2026\. Of the transfers out, 300K OVER went to an address Overtime controls that isn’t counted as house OVER, so that part may not have reached the market\. House balances/);
+  const e = houseStats(base, next).overEvidence;
+  assert.deepEqual([e.owned, e.ownedCount], [300_000, 1]);
+  assert.match(e.movements[0].text, /^Transfer to an address Overtime controls · 300,000 OVER · Optimism · 0x0000…0001 → 0x0000…00aa · owned by Overtime’s admin multisig, not counted as house OVER$/);
+  assert.match(e.movements[1].text, /^Transfer to an untracked address · 50,000 OVER/);
+  // The same address on another chain isn't that contract, and a label from outside the comparison doesn't apply.
+  next.houseOwned = [{ chain: 'base', address: mine, how: 'owner', by: 'admin multisig' }];
+  assert.equal(houseStats(base, next).overEvidence.owned, 0);
+  delete next.houseOwned;
+  assert.equal(houseStats({ ...base, houseOwned: [{ chain: 'optimism', address: mine, how: 'owner', by: 'treasury' }] }, next).overEvidence.owned, 0);
+});
+
 // A day of the house's money, as the job writes it: coins in [treasury wallets, pools, casino].
 const money4 = (date, o = {}) => ({
   date, def: 4, walletStable: 2_000_000, bettingUsdc: 600_000, gamesUsdc: 100_000,

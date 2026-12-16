@@ -8,7 +8,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES } from '../lib/config.js';
+import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES, treasuryFor } from '../lib/config.js';
 import { dailySeries, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, completeDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
 import { money, tokens, fmtDate, ok } from '../lib/format.js';
 import { browserHistory } from '../lib/browser-history.js';
@@ -106,6 +106,7 @@ async function rpcRaw(chain, method, params) {
   throw rangeError || last;
 }
 const chains = Object.keys(OVER.tokens);
+const DEF = 6;   // the current definition of the history row's figures; see the row in main()
 const blockTag = chain => ctx.blocks?.[chain] ? '0x' + ctx.blocks[chain].number.toString(16) : 'latest';
 
 async function readHeader(chain, tag, rpc = rpcRaw) {
@@ -178,10 +179,10 @@ async function topHolders(chain, token) {
 
 // Every read must succeed: a failed balance read must never count as zero, or a missing bridge
 // balance would show tens of millions of extra OVER in circulation.
-async function supplySnapshot({ discoverHolders = true } = {}) {
+async function supplySnapshot({ discoverHolders = true, def } = {}) {
   const chains = {};
   const lower = s => s.toLowerCase();
-  const treasurySet = [...new Set(OVER.treasury.map(lower))];
+  const treasurySet = [...new Set(treasuryFor(def).map(lower))];
   for (const [chain, token] of Object.entries(OVER.tokens)) {
     const c = { total: await totalSupply(chain, token), dead: 0, locked: 0, treasury: 0, treasuryBy: {}, lockedBy: [], holders: null };
     for (const d of DEAD) c.dead += await balanceOf(chain, token, d);
@@ -464,7 +465,7 @@ async function adminSnapshot(contractsList) {
   const byChain = {};
   for (const c of contractsList || []) if (c.adminOwner) (byChain[c.chain] ||= new Set()).add(c.adminOwner.toLowerCase());
   if (!Object.keys(byChain).length) throw new Error('no upgrade-key owners known');
-  const treasury = new Set(OVER.treasury.map(a => a.toLowerCase()));
+  const treasury = new Set(treasuryFor().map(a => a.toLowerCase()));
   const out = { total: 0, chains: {} };
   for (const [chain, owners] of Object.entries(byChain)) {
     for (const a of owners) {
@@ -477,13 +478,91 @@ async function adminSnapshot(contractsList) {
   return out;
 }
 
-// Whose transfers are read: the treasury, the admin multisigs, the buyback contracts and, from
-// definition 5, the THALES swap contracts. Adding an owner starts a new comparison series.
-function transferScope(admin, overCapital, withSwap = true) {
+// ---------- Who controls an address ----------
+// Used to tell a transfer to one of Overtime's own contracts from a transfer to anyone else. It
+// labels receipts; it never changes a figure or the grade.
+const GET_OWNERS = '0xa0e67e2b', GET_THRESHOLD = '0xe75235b8';   // Safe: getOwners(), getThreshold()
+
+// Like readMany, but each call's full return data, or null when it failed or returned nothing.
+async function readRaw(chain, calls) {
+  if (!calls.length) return [];
+  const raw = await rpcRaw(chain, 'eth_call', [{ to: MULTICALL3, data: encodeAggregate3(calls) }, blockTag(chain)]);
+  const decoded = decodeAggregate3(raw);
+  if (decoded.length !== calls.length) throw new Error(`batch reply had ${decoded.length} results for ${calls.length} calls`);
+  return decoded.map(r => (r.success && r.data.length > 2 ? r.data : null));
+}
+const oneAddress = data => (data && /^0x0{24}[0-9a-f]{40}$/i.test(data) && !/^0x0{64}$/.test(data) ? '0x' + data.slice(-40).toLowerCase() : null);
+function addressList(data) {   // an ABI-encoded address[]
+  const h = (data || '').slice(2);
+  if (h.length < 128 || BigInt('0x' + h.slice(0, 64)) !== 32n) return null;
+  const n = Number(BigInt('0x' + h.slice(64, 128)));
+  if (!(n > 0 && n <= 50) || h.length < 128 + n * 64) return null;
+  const list = Array.from({ length: n }, (_, i) => oneAddress('0x' + h.slice(128 + i * 64, 192 + i * 64)));
+  return list.every(Boolean) ? list : null;
+}
+// For each address: its owner(), and its signers and threshold when it is a Safe multisig.
+async function ownership(chain, addresses) {
+  const data = await readRaw(chain, addresses.flatMap(a => [SEL.owner, GET_OWNERS, GET_THRESHOLD].map(sel => ({ to: a, data: sel }))));
+  return addresses.map((address, i) => {
+    const signers = addressList(data[i * 3 + 1]), threshold = data[i * 3 + 2] ? Number(BigInt(data[i * 3 + 2].slice(0, 66))) : null;
+    return { address, owner: oneAddress(data[i * 3]), signers: signers && threshold > 0 && threshold <= signers.length ? signers : null, threshold };
+  });
+}
+
+// Overtime's own multisigs and the people who sign for them: the treasury Safes and the admin
+// multisigs that hold the betting pools' upgrade key.
+async function controlSnapshot(admin) {
+  const safes = [], signers = new Set();
+  for (const chain of chains) {
+    const ours = [...new Set([...treasuryFor(), ...Object.keys(admin.chains[chain] || {})].map(a => a.toLowerCase()))];
+    for (const o of await ownership(chain, ours)) {
+      if (!o.signers) continue;
+      safes.push({ chain, address: o.address, threshold: o.threshold, signers: o.signers.length });
+      for (const a of o.signers) signers.add(a);
+    }
+  }
+  if (!safes.length) throw new Error('none of Overtime’s multisigs answered');
+  return { signers: [...signers].sort(), safes };
+}
+
+// Which of the addresses that received OVER from the house are Overtime's own: a contract whose
+// owner, or whose upgrade key's owner, is the treasury or that chain's admin multisig; or a Safe
+// that Overtime's signers can move on their own. Payouts from the THALES swap contracts go to
+// their users, so those recipients aren't looked up.
+async function recipientControl(events, admin, control) {
+  const found = [];
+  for (const chain of chains) {
+    const swap = OVER.swapContracts[chain];
+    const targets = [...new Set(events.filter(e => e.chain === chain && e.kind === 'external' && e.from !== swap).map(e => e.to))];
+    if (!targets.length) continue;
+    const ours = new Set([...treasuryFor(), ...Object.keys(admin.chains[chain] || {})].map(a => a.toLowerCase()));
+    const who = by => (Object.keys(admin.chains[chain] || {}).includes(by) ? 'admin multisig' : 'treasury');
+    const known = new Set(control ? control.signers : []);
+    for (const o of await ownership(chain, targets)) {
+      if (o.owner && ours.has(o.owner)) { found.push({ chain, address: o.address, how: 'owner', by: who(o.owner) }); continue; }
+      if (o.signers) {
+        if (o.signers.filter(a => known.has(a)).length >= o.threshold) found.push({ chain, address: o.address, how: 'signers', by: 'signers' });
+        continue;
+      }
+      if (o.owner) continue;   // owned by someone else
+      // A proxy with no owner() of its own: whoever holds its upgrade key.
+      const key = toAddr(await storageAt(chain, o.address, ADMIN_SLOT));
+      if (isZeroAddr(key)) continue;
+      const holder = ours.has(key) ? key : (await ownership(chain, [key]))[0].owner;
+      if (holder && ours.has(holder)) found.push({ chain, address: o.address, how: 'upgrade key', by: who(holder) });
+    }
+  }
+  return found;
+}
+
+// Whose transfers are read: the treasury wallets counted under that definition, the admin
+// multisigs, the buyback contracts and, from definition 5, the THALES swap contracts. Adding an
+// owner starts a new comparison series.
+function transferScope(admin, overCapital, def = Infinity) {
   const ownersByChain = {}, internalByChain = {};
   const addresses = values => [...new Set(values.filter(Boolean).map(a => a.toLowerCase()))].sort();
   for (const chain of chains) {
-    ownersByChain[chain] = addresses([...OVER.treasury, ...Object.keys(admin.chains[chain] || {}), OVER.buybackContracts[chain], withSwap ? OVER.swapContracts[chain] : null]);
+    ownersByChain[chain] = addresses([...treasuryFor(def), ...Object.keys(admin.chains[chain] || {}), OVER.buybackContracts[chain], def >= 5 ? OVER.swapContracts[chain] : null]);
     internalByChain[chain] = addresses([
       ...ownersByChain[chain], OVER.overPools[chain], ...Object.values(HOUSE.games[chain] || {}),
       ...(overCapital[chain]?.pools || []).map(p => p.address)
@@ -494,14 +573,15 @@ function transferScope(admin, overCapital, withSwap = true) {
 
 // Replay only the inputs to the house check, using the same contracts, pool accounting and
 // rounding as the daily job. Historical holder rankings are unnecessary for these four chains.
-// Rows published before definition 5 left the THALES swap contracts out of the house.
-export async function historicalHouseReading({ blocks, env = process.env, fetchImpl, rpc, def = 5 }) {
+// Rows published before definition 5 left the THALES swap contracts out of the house, and rows
+// before definition 6 the Arbitrum treasury Safe.
+export async function historicalHouseReading({ blocks, env = process.env, fetchImpl, rpc, def = DEF }) {
   if (!chains.every(chain => Number.isSafeInteger(blocks?.[chain]?.number))) throw new Error('four block boundaries required');
   const withSwap = def >= 5;
   const saved = ctx;
   ctx = { ...ctx, blocks, env, rpc, fetch: fetchImpl || globalThis.fetch, errors: [] };
   try {
-    const supply = await supplySnapshot({ discoverHolders: false });
+    const supply = await supplySnapshot({ discoverHolders: false, def });
     const { total: inventory, raw: inventoryRaw } = await buybackInventorySnapshot();
     const admin = await adminSnapshot(await contractWatch());
     const overCapital = {};
@@ -523,7 +603,7 @@ export async function historicalHouseReading({ blocks, env = process.env, fetchI
       bettingOver: betting.total, gamesOver: Math.round(games), ...(withSwap ? { swapOver: Math.round(swap) } : {}),
       inventoryRaw, buybackInventory: Math.round(inventory),
       circulating: Math.round(supply.circulating), burned: Math.round(supply.burned),
-      float: Math.round(supply.circulating - house - inventory), ...transferScope(admin, overCapital, withSwap)
+      float: Math.round(supply.circulating - house - inventory), ...transferScope(admin, overCapital, def)
     };
   } finally { ctx = saved; }
 }
@@ -860,7 +940,7 @@ async function main(now, OUT) {
   if (supplyFresh) {
     const lower = a => a.toLowerCase();
     const exclude = new Set([
-      ...DEAD, ...OVER.treasury, ...Object.values(OVER.buybackContracts), ...Object.values(OVER.swapContracts), ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools),
+      ...DEAD, ...treasuryFor(), ...Object.values(OVER.buybackContracts), ...Object.values(OVER.swapContracts), ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools),
       ...Object.values(supplyFresh.chains).flatMap(c => (c.lockedBy || []).map(l => l.address)),
       ...Object.values((admin && admin.chains) || {}).flatMap(o => Object.keys(o)),
       ...Object.values(HOUSE.games).flatMap(g => Object.values(g)),
@@ -891,8 +971,8 @@ async function main(now, OUT) {
     // 2: betting money counts every pool and open bets; 3: house OVER counts the admin multisigs;
     // 4: the house's money and OVER count the casino, Speed Markets and its ETH and BTC, with the
     // treasury's stablecoins read onchain (Base included); 5: house OVER counts the THALES swap
-    // contracts.
-    def: 5,
+    // contracts; 6: and the Arbitrum treasury Safe.
+    def: DEF,
     poolUsdc: fresh('pools') ? pools.total : null,
     bettingUsdc: fresh('betting') ? betting.usdc.total : null,
     bettingOver: fresh('betting') ? betting.over.total : null,
@@ -925,6 +1005,11 @@ async function main(now, OUT) {
       })) : null;
   settle('houseTransfers', transferFresh, null);
   row.houseTransfers = transferFresh;
+  // Who the house's OVER went to. Best effort: a failed lookup leaves the receipts unlabelled and
+  // changes no figure.
+  const control = (admin && fresh('admin') ? await step('Overtime signers', () => controlSnapshot(admin)) : null) || prev?.control || null;
+  const owned = transferFresh && fresh('admin') ? await step('recipient owners', () => recipientControl(transferFresh.events, admin, control)) : null;
+  if (owned && owned.length) row.houseOwned = owned;
   const i = history.findIndex(h => h.date === date);
   if (i >= 0) history[i] = row; else history.push(row);
   history.sort((a, b) => a.date.localeCompare(b.date));
@@ -964,6 +1049,7 @@ async function main(now, OUT) {
     capital,
     house,
     swap,
+    control,
     majors,
     checks,
     errors: ctx.errors,
