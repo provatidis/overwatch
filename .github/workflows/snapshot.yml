@@ -2,7 +2,11 @@ name: Daily snapshot
 
 on:
   schedule:
-    - cron: '17 4 * * *'   # 04:17 UTC every day
+    # Twice a day, twelve hours apart. GitHub starts scheduled runs hours late, and with one run
+    # a day a late start sometimes slipped past midnight UTC and left that date with no reading.
+    # A second run on the same date replaces that date's row, and alerts only fire on a change.
+    - cron: '17 4 * * *'   # 04:17 UTC
+    - cron: '17 16 * * *'  # 16:17 UTC
   workflow_dispatch:
   push:
     branches: [main]
