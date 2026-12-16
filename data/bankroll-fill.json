@@ -1,0 +1,212 @@
+[
+ {
+  "date": "2026-11-23",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 526833713,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-24",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 527217197,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-25",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 527443229,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-26",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 527738713,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-27",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 528019022,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-28",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 528282937,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-29",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 528561837,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-30",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 528879249,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-01",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 529276124,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-03",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 529643991,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-04",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 529998543,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-05",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 530449747,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-06",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 530789224,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-07",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 531140469,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-08",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 531453770,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-09",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 531794279,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-10",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 532138209,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-11",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 532464229,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-12",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 532750326,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-13",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 533023557,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-14",
+  "bank": 2,
+  "chain": "arbitrum",
+  "address": "0x2902e381c9caacd17d25a2e008db0a9a4687fdbf",
+  "block": 533335969,
+  "stable": 50000,
+  "eth": 43.485254,
+  "btc": 0
+ }
+]
