@@ -578,80 +578,119 @@ test('OVER sent to an address Overtime controls is labelled, and still counted u
   assert.equal(check(again, 'houseOver').value, c.value);
 });
 
-// Rows as the job wrote them before the Arbitrum treasury Safe joined the bankroll's wallet list.
-async function onOldList(dir) {
+// Rows as the job wrote them on an earlier wallet list: 1 (no `bank`) is the two treasury wallets alone.
+async function onOldList(dir, bank) {
   const file = path.join(dir, 'history.json');
   const rows = JSON.parse(await readFile(file, 'utf8'));
-  for (const row of rows) delete row.bank;
+  for (const row of rows) { if (bank > 1) row.bank = bank; else delete row.bank; }
   await writeFile(file, JSON.stringify(rows));
   return rows;
 }
+const fillLog = async dir => JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8'));
+const short = e => `${e.date} ${e.chain} ${e.address.slice(0, 6)} list ${e.bank} @${e.block}: ${e.stable} / ${e.eth} / ${e.btc}`;
 
-test('a wallet added to the bankroll is read at each earlier row’s own block and added to that row', async () => {
+test('wallets added to the bankroll are read at each earlier row’s own block and added to that row', async () => {
   const w = makeWorld(), dir = await tempDir();
   await runDay(w, dir, 0);
   await runDay(w, dir, 1);
-  const before = await onOldList(dir);
+  const before = await onOldList(dir, 1);
   assert.deepEqual(before.map(r => [r.walletStable, r.eth[0], r.btc[0]]), [[2_300_000, 262, 0.3], [2_300_000, 262, 0.3]]);
-  // The Safe holds $50,000 and 42 ETH today; at the first row's block it held $40,000.
+  // What the later wallets hold today, and two that held less at the first row's block.
   const block0 = before[0].houseTransfers.blocks.arbitrum.number, block1 = before[1].houseTransfers.blocks.arbitrum.number;
   w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000, ETH: 10, WETH: 32 };
-  w.balAt = (c, who, block) => (c === 'arbitrum' && who === ADDR.ARB_SAFE && block === block0 ? { USDC: 40_000, ETH: 10, WETH: 32 } : null);
+  w.houseBal.optimism[ADDR.OP_SAFE] = { USDC: 60_000, USDT: 140_000, WETH: 8 };
+  w.houseBal.optimism[ADDR.ADMIN.optimism] = { USDC: 140_000 };
+  w.houseBal.arbitrum[ADDR.ADMIN.arbitrum] = { USDC: 20_000 };
+  w.houseBal.base[ADDR.ADMIN.base] = { USDC: 22_000, cbBTC: 0.0002 };
+  w.balAt = (c, who, block) => (block !== block0 ? null
+    : c === 'arbitrum' && who === ADDR.ARB_SAFE ? { USDC: 40_000, ETH: 10, WETH: 32 }
+    : c === 'optimism' && who === ADDR.ADMIN.optimism ? { USDC: 139_000 } : null);
 
   const r = await runDay(w, dir, 2);
   assert.deepEqual(r.next.errors, []);
   assert.deepEqual(r.history.map(h => [h.date, h.bank, h.walletStable, h.eth[0], h.btc[0]]), [
-    ['2026-11-20', 2, 2_340_000, 304, 0.3],
-    ['2026-11-21', 2, 2_350_000, 304, 0.3],
-    ['2026-11-22', 2, 2_350_000, 304, 0.3]     // today's reading counts the Safe live
+    ['2026-11-20', 3, 2_300_000 + 40_000 + 200_000 + 139_000 + 20_000 + 22_000, 312, 0.3002],
+    ['2026-11-21', 3, 2_732_000, 312, 0.3002],
+    ['2026-11-22', 3, 2_732_000, 312, 0.3002]     // today's reading counts them live
   ]);
+  // Today's snapshot keeps the admin multisigs apart from the treasury wallets.
   assert.equal(r.next.house.wallets.chains.arbitrum.stable, 270_000);
-  // Nothing else in the earlier rows moved, and the readings line up: no gain that never happened.
+  assert.equal(r.next.house.wallets.chains.optimism.stable, 300_000);
+  assert.deepEqual(r.next.house.admin, {
+    stable: 182_000, eth: 0, btc: 0.0002, over: 0,
+    chains: { optimism: { stable: 140_000, eth: 0, btc: 0, over: 0 }, arbitrum: { stable: 20_000, eth: 0, btc: 0, over: 0 }, base: { stable: 22_000, eth: 0, btc: 0.0002, over: 0 } }
+  });
+  // Nothing else in the earlier rows moved.
   for (const [i, row] of before.entries()) {
     const { walletStable, eth, btc, bank, ...rest } = r.history[i];
     const { walletStable: s0, eth: e0, btc: b0, ...old } = row;
     assert.deepEqual(rest, old);
     assert.deepEqual([eth[1], eth[2], btc[1], btc[2]], [e0[1], e0[2], b0[1], b0[2]]);
   }
-  // The log says what was added and at which block; the page's history carries the new figures.
-  const log = JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8'));
-  assert.deepEqual(log, [
-    { date: '2026-11-20', bank: 2, chain: 'arbitrum', address: ADDR.ARB_SAFE, block: block0, stable: 40_000, eth: 42, btc: 0 },
-    { date: '2026-11-21', bank: 2, chain: 'arbitrum', address: ADDR.ARB_SAFE, block: block1, stable: 50_000, eth: 42, btc: 0 }
+  // The log says what was added, for which wallet, and at which block.
+  const log = await fillLog(dir);
+  assert.deepEqual(log.map(short).sort(), [
+    `2026-11-20 arbitrum 0x0089 list 3 @${block0}: 20000 / 0 / 0`,
+    `2026-11-20 arbitrum 0x2902 list 2 @${block0}: 40000 / 42 / 0`,
+    `2026-11-20 base 0xf334 list 3 @${block0}: 22000 / 0 / 0.0002`,
+    `2026-11-20 optimism 0x4898 list 3 @${block0}: 200000 / 8 / 0`,
+    `2026-11-20 optimism 0xef2b list 3 @${block0}: 139000 / 0 / 0`,
+    `2026-11-21 arbitrum 0x0089 list 3 @${block1}: 20000 / 0 / 0`,
+    `2026-11-21 arbitrum 0x2902 list 2 @${block1}: 50000 / 42 / 0`,
+    `2026-11-21 base 0xf334 list 3 @${block1}: 22000 / 0 / 0.0002`,
+    `2026-11-21 optimism 0x4898 list 3 @${block1}: 200000 / 8 / 0`,
+    `2026-11-21 optimism 0xef2b list 3 @${block1}: 140000 / 0 / 0`
   ]);
+  // The page's history carries the new figures.
   const published = JSON.parse(await readFile(path.join(dir, 'browser-history.json'), 'utf8'));
-  assert.deepEqual(published.map(h => [h.bank, h.walletStable]), [[2, 2_340_000], [2, 2_350_000], [2, 2_350_000]]);
+  assert.deepEqual(published.map(h => [h.bank, h.walletStable]), [[3, 2_721_000], [3, 2_732_000], [3, 2_732_000]]);
 
   // A second run has nothing left to do and doesn't touch the log.
   const again = await runDay(w, dir, 2);
-  assert.deepEqual(again.history.map(h => h.walletStable), [2_340_000, 2_350_000, 2_350_000]);
-  assert.deepEqual(JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8')), log);
+  assert.deepEqual(again.history.map(h => h.walletStable), [2_721_000, 2_732_000, 2_732_000]);
+  assert.deepEqual(await fillLog(dir), log);
+});
+
+test('a row already on a later list gets only the wallets it lacks', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000 };
+  await runDay(w, dir, 0);
+  const before = await onOldList(dir, 2);                       // as if read when the list ended at the Arbitrum Safe
+  assert.equal(before[0].walletStable, 2_350_000);
+  w.houseBal.optimism[ADDR.OP_SAFE] = { USDT: 200_000 };
+  w.houseBal.base[ADDR.ADMIN.base] = { USDC: 22_000 };
+  const r = await runDay(w, dir, 1);
+  assert.deepEqual(r.next.errors, []);
+  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[3, 2_572_000], [3, 2_572_000]]);
+  assert.deepEqual((await fillLog(dir)).map(e => [e.address.slice(0, 6), e.bank, e.stable]).sort(), [['0x0089', 3, 0], ['0x4898', 3, 200_000], ['0xef2b', 3, 0], ['0xf334', 3, 22_000]]);
 });
 
 test('an earlier reading that can’t be read stays out of the bankroll comparison until it is filled in', async () => {
   const w = makeWorld(), dir = await tempDir();
   await runDay(w, dir, 0);
   await runDay(w, dir, 1);
-  await onOldList(dir);
+  await onOldList(dir, 1);
   w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000 };
   w.fail.add('archive');                                       // no provider serves the earlier blocks
   const r = await runDay(w, dir, 2);
   assert.ok(r.next.errors.some(e => /^earlier bankroll readings: 2 not filled in yet, first 2026-11-20 \(/.test(e)), r.next.errors.join(' | '));
-  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[undefined, 2_300_000], [undefined, 2_300_000], [2, 2_350_000]]);
+  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[undefined, 2_300_000], [undefined, 2_300_000], [3, 2_350_000]]);
   // Only today's reading is on the new list, so nothing is compared with the older ones.
   assert.deepEqual(readingsFromHistory(r.history).map(x => x.t), [T0 - T0 % DAY + 2 * DAY]);
   assert.deepEqual(r.flows, { ready: false, days: 0, since: T0 - T0 % DAY + 2 * DAY });
   assert.ok(r.next.sources.house.ok);                          // today's own reading is unaffected
 
-  // A row whose saved block hash doesn't match the chain is left alone too.
+  // A row whose saved block hash doesn't match the chain is left alone too, whole: the wallets
+  // on its other chains aren't added without it.
   w.fail.delete('archive');
+  w.houseBal.optimism[ADDR.OP_SAFE] = { USDT: 200_000 };
   const file = path.join(dir, 'history.json');
   const rows = JSON.parse(await readFile(file, 'utf8'));
   rows[0].houseTransfers.blocks.arbitrum.hash = '0x' + 'ab'.repeat(32);
   await writeFile(file, JSON.stringify(rows));
   const next = await runDay(w, dir, 2);
   assert.ok(next.next.errors.some(e => /1 not filled in yet, first 2026-11-20 \(arbitrum block \d+ doesn’t match its saved hash\)/.test(e)), next.next.errors.join(' | '));
-  assert.deepEqual(next.history.map(h => [h.bank, h.walletStable]), [[undefined, 2_300_000], [2, 2_350_000], [2, 2_350_000]]);
+  assert.deepEqual(next.history.map(h => [h.bank, h.walletStable]), [[undefined, 2_300_000], [3, 2_550_000], [3, 2_550_000]]);
   assert.equal(readingsFromHistory(next.history).length, 2);
 
   // Once the block can be read again, the row joins the others.
@@ -660,7 +699,7 @@ test('an earlier reading that can’t be read stays out of the bankroll comparis
   await writeFile(file, JSON.stringify(fixed));
   const last = await runDay(w, dir, 2);
   assert.deepEqual(last.next.errors, []);
-  assert.deepEqual(last.history.map(h => [h.bank, h.walletStable]), [[2, 2_350_000], [2, 2_350_000], [2, 2_350_000]]);
+  assert.deepEqual(last.history.map(h => [h.bank, h.walletStable]), [[3, 2_550_000], [3, 2_550_000], [3, 2_550_000]]);
   assert.equal(readingsFromHistory(last.history).length, 3);
 });
 
@@ -668,12 +707,10 @@ test('today’s own row is not filled in: the run replaces it with a live readin
   const w = makeWorld(), dir = await tempDir();
   await runDay(w, dir, 0);
   await runDay(w, dir, 1);
-  await onOldList(dir);
+  await onOldList(dir, 1);
   w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000 };
   const r = await runDay(w, dir, 1);                           // a second run on the same date
   assert.deepEqual(r.next.errors, []);
-  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[2, 2_350_000], [2, 2_350_000]]);
-  const log = JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8'));
-  assert.deepEqual(log.map(e => e.date), ['2026-11-20']);
+  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[3, 2_350_000], [3, 2_350_000]]);
+  assert.deepEqual([...new Set((await fillLog(dir)).map(e => e.date))], ['2026-11-20']);
 });
-

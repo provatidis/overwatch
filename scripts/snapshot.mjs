@@ -27,6 +27,13 @@ const RPCS = {
   arbitrum: ['https://gateway.tenderly.co/public/arbitrum', 'https://arb1.arbitrum.io/rpc', 'https://arbitrum-one.public.blastapi.io', 'https://arbitrum-one-rpc.publicnode.com'],
   base:     ['https://base-rpc.publicnode.com', 'https://base.api.pocket.network', 'https://mainnet.base.org']
 };
+// Providers that serve state at blocks weeks old, tried first (once each) when an earlier
+// row is being filled in. Several of the everyday ones refuse such reads.
+const OLD_STATE = {
+  optimism: ['https://gateway.tenderly.co/public/optimism', 'https://mainnet.optimism.io'],
+  arbitrum: ['https://arbitrum-one.public.blastapi.io', 'https://gateway.tenderly.co/public/arbitrum'],
+  base: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org']
+};
 const LOG_PROVIDERS = {
   ethereum: ['https://gateway.tenderly.co/public/mainnet', 'https://eth.api.pocket.network'],
   optimism: ['https://gateway.tenderly.co/public/optimism']
@@ -87,14 +94,14 @@ function checkSeries(name, rows, prevRows, now) {
 async function rpcRaw(chain, method, params) {
   if (ctx.rpc) return ctx.rpc(chain, method, params);
   let last, rangeError;
-  const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : RPCS[chain];
+  const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : ctx.old ? [...(OLD_STATE[chain] || []), ...RPCS[chain]] : RPCS[chain];
   for (const url of new Set(urls)) {
     try {
       const j = await getJSON(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-      }, 2);
+      }, ctx.old ? 1 : 2);
       if (j.error) throw new Error(j.error.message || 'RPC error');
       if (!j.result || j.result === '0x') throw new Error('empty RPC result');
       return j.result;
@@ -384,18 +391,18 @@ function summarizeCapital(capital) {
 
 // The rest of the house's money, in coins: the treasury wallets' stablecoins, ETH (native and
 // wrapped) and BTC on all four chains (bankWallets: the two treasury wallets everywhere, plus
-// treasury multisigs found later on their own chain); the casino games' and Speed Markets'
-// bankrolls (their OVER too); and the sportsbook pools in ETH and BTC (every round, plus the
-// house's share of open bets).
+// treasury multisigs found later on their own chain); the same coins in Overtime's admin
+// multisigs; the casino games' and Speed Markets' bankrolls (their OVER too); and the sportsbook
+// pools in ETH and BTC (every round, plus the house's share of open bets).
 // Every balance must load, or the whole reading fails and the last good one is kept.
 const ETH_BALANCE = '0x4d2301cc'; // Multicall3 getEthBalance(address)
 const ASSETS = ['stable', 'eth', 'btc'];
 const blank = () => ({ stable: 0, eth: 0, btc: 0, over: 0 });
 async function houseSnapshot() {
-  const out = { wallets: { ...blank(), chains: {} }, games: { ...blank(), chains: {} }, pools: { eth: 0, btc: 0, chains: {} } };
+  const out = { wallets: { ...blank(), chains: {} }, admin: { ...blank(), chains: {} }, games: { ...blank(), chains: {} }, pools: { eth: 0, btc: 0, chains: {} } };
   for (const [chain, tk] of Object.entries(HOUSE.tokens)) {
     const holders = [
-      ...bankWallets(chain).map(a => ({ group: 'wallets', address: a.toLowerCase() })),
+      ...bankWallets(chain).map(w => ({ group: w.group, address: w.address.toLowerCase() })),
       ...Object.entries(HOUSE.games[chain] || {}).map(([name, a]) => ({ group: 'games', name, address: a.toLowerCase() }))
     ];
     const calls = [], refs = [];
@@ -429,27 +436,30 @@ async function houseSnapshot() {
   // Dollars to the dollar, ETH to 4 decimals, BTC to 6, OVER to the token.
   const r = { stable: v => Math.round(v), eth: v => +v.toFixed(4), btc: v => +v.toFixed(6), over: v => Math.round(v) };
   const tidy = o => { for (const k of Object.keys(r)) if (k in o) o[k] = r[k](o[k]); };
-  for (const g of [out.wallets, out.games]) { tidy(g); Object.values(g.chains).forEach(tidy); }
+  for (const g of [out.wallets, out.admin, out.games]) { tidy(g); Object.values(g.chains).forEach(tidy); }
   tidy(out.pools);
   for (const list of Object.values(out.pools.chains)) for (const p of list) for (const k of ['idle', 'defaultPool', 'onBets']) p[k] = r[p.asset](p[k]);
   return out;
 }
 
-// What one wallet holds of the bankroll's coins on one chain, at that chain's pinned block.
-async function walletMoney(chain, address) {
-  const calls = [{ to: MULTICALL3, data: ETH_BALANCE + addrWord(address) }], refs = [{ asset: 'eth', decimals: 18 }];
-  for (const asset of ASSETS) for (const [token, decimals] of Object.values(HOUSE.tokens[chain][asset] || {})) {
-    calls.push({ to: token, data: SEL.balanceOf + addrWord(address) }); refs.push({ asset, decimals });
-  }
+// What each of some wallets holds of the bankroll's coins on one chain, at that chain's pinned block.
+async function walletsMoney(chain, addresses) {
+  const calls = [], refs = [];
+  addresses.forEach((address, i) => {
+    calls.push({ to: MULTICALL3, data: ETH_BALANCE + addrWord(address) }); refs.push({ i, asset: 'eth', decimals: 18 });
+    for (const asset of ASSETS) for (const [token, decimals] of Object.values(HOUSE.tokens[chain][asset] || {})) {
+      calls.push({ to: token, data: SEL.balanceOf + addrWord(address) }); refs.push({ i, asset, decimals });
+    }
+  });
   const vals = await readMany(chain, calls);
   if (vals.some(v => v == null)) throw new Error(`a balance on ${CHAIN_NAMES[chain] || chain} didn’t load`);
-  const out = { stable: 0, eth: 0, btc: 0 };
-  vals.forEach((v, i) => { out[refs[i].asset] += Number(v / 10n ** BigInt(refs[i].decimals - 6)) / 1e6; });
+  const out = addresses.map(() => ({ stable: 0, eth: 0, btc: 0 }));
+  vals.forEach((v, k) => { out[refs[k].i][refs[k].asset] += Number(v / 10n ** BigInt(refs[k].decimals - 6)) / 1e6; });
   return out;
 }
 
-// When a wallet joins the bankroll list (BANK goes up), earlier readings are brought onto the
-// new list: the wallet is read at each earlier row's own pinned block, after checking that
+// When wallets join the bankroll list (BANK goes up), earlier readings are brought onto the
+// new list: each wallet is read at each earlier row's own pinned block, after checking that
 // block's hash, and added to that row's treasury figures. A row is changed only when every
 // wallet it lacks was read; one that can't be read keeps its old list, and the comparison
 // leaves it out (readingsFromHistory) until a later run fills it in. Today's own row is
@@ -459,33 +469,38 @@ const FILL_BUDGET = 90_000;   // ms one run may spend here; rows it doesn't reac
 async function fillBankroll(history, today) {
   const added = [], failed = [];
   const saved = ctx.blocks, started = Date.now();
+  ctx.old = true;
   try {
     for (const row of history) {
       const from = row.bank || 1;
       if (!(row.def >= 4) || row.date === today || from >= BANK || !ok(row.walletStable) || !Array.isArray(row.eth) || !Array.isArray(row.btc)) continue;
       if (Date.now() - started > FILL_BUDGET) { failed.push(`${row.date} (left for the next run)`); continue; }
-      const wallets = OVER.treasuryLater.filter(w => w.bank > from && w.bank <= BANK);
+      const wallets = HOUSE.walletsLater.filter(w => w.bank > from && w.bank <= BANK);
+      const onChains = [...new Set(wallets.map(w => w.chain))];
       const blocks = row.houseTransfers?.blocks;
       try {
-        const sum = { stable: 0, eth: 0, btc: 0 }, entries = [];
-        for (const w of wallets) {
-          const block = blocks?.[w.chain];
-          if (!Number.isSafeInteger(block?.number) || !block.hash) throw new Error('no pinned block');
-          ctx.blocks = { [w.chain]: block };
-          const header = await readHeader(w.chain, blockTag(w.chain));
-          if (header.number !== block.number || header.hash !== block.hash) throw new Error(`${w.chain} block ${block.number} doesn’t match its saved hash`);
-          const m = await walletMoney(w.chain, w.address);
-          for (const k of Object.keys(sum)) sum[k] += m[k];
-          entries.push({ date: row.date, bank: w.bank, chain: w.chain, address: w.address, block: block.number, stable: +m.stable.toFixed(2), eth: +m.eth.toFixed(6), btc: +m.btc.toFixed(8) });
-        }
-        row.walletStable = Math.round(row.walletStable + sum.stable);
-        row.eth = [+(row.eth[0] + sum.eth).toFixed(3), row.eth[1], row.eth[2]];
-        row.btc = [+(row.btc[0] + sum.btc).toFixed(4), row.btc[1], row.btc[2]];
+        if (!onChains.every(chain => Number.isSafeInteger(blocks?.[chain]?.number) && blocks[chain].hash)) throw new Error('no pinned block');
+        ctx.blocks = Object.fromEntries(onChains.map(chain => [chain, blocks[chain]]));
+        // One chain's wallets in one read; the chains side by side, each from its own providers.
+        const reads = await Promise.allSettled(onChains.map(async chain => {
+          const block = blocks[chain], header = await readHeader(chain, blockTag(chain));
+          if (header.number !== block.number || header.hash !== block.hash) throw new Error(`${chain} block ${block.number} doesn’t match its saved hash`);
+          const mine = wallets.filter(w => w.chain === chain);
+          const money = await walletsMoney(chain, mine.map(w => w.address));
+          return mine.map((w, i) => ({ date: row.date, bank: w.bank, chain, address: w.address, block: block.number, stable: +money[i].stable.toFixed(2), eth: +money[i].eth.toFixed(6), btc: +money[i].btc.toFixed(8) }));
+        }));
+        const bad = reads.find(r => r.status === 'rejected');
+        if (bad) throw bad.reason;
+        const entries = reads.flatMap(r => r.value);
+        const sum = k => entries.reduce((a, e) => a + e[k], 0);
+        row.walletStable = Math.round(row.walletStable + sum('stable'));
+        row.eth = [+(row.eth[0] + sum('eth')).toFixed(3), row.eth[1], row.eth[2]];
+        row.btc = [+(row.btc[0] + sum('btc')).toFixed(4), row.btc[1], row.btc[2]];
         row.bank = BANK;
         added.push(...entries);
       } catch (e) { failed.push(`${row.date} (${e.message})`); }
     }
-  } finally { ctx.blocks = saved; }
+  } finally { ctx.blocks = saved; ctx.old = false; }
   return { added, failed };
 }
 
@@ -1049,11 +1064,11 @@ async function main(now, OUT) {
     adminOver: fresh('admin') ? Math.round(admin.total) : null,
     houseOver: fresh('supply') && fresh('betting') && fresh('admin') && fresh('house') && fresh('swap') ? Math.round(supply.treasury + admin.total + betting.over.total + house.games.over + swap.total) : null,
     swapOver: fresh('swap') ? Math.round(swap.total) : null,
-    walletStable: fresh('house') ? Math.round(house.wallets.stable) : null,
+    walletStable: fresh('house') ? Math.round(house.wallets.stable + house.admin.stable) : null,   // treasury wallets and admin multisigs
     gamesUsdc: fresh('house') ? Math.round(house.games.stable) : null,
     gamesOver: fresh('house') ? Math.round(house.games.over) : null,
-    eth: fresh('house') ? [house.wallets.eth, house.pools.eth, house.games.eth].map(v => +v.toFixed(3)) : null,  // coins: treasury wallets, betting pools, casino + Speed Markets
-    btc: fresh('house') ? [house.wallets.btc, house.pools.btc, house.games.btc].map(v => +v.toFixed(4)) : null,
+    eth: fresh('house') ? [house.wallets.eth + house.admin.eth, house.pools.eth, house.games.eth].map(v => +v.toFixed(3)) : null,  // coins: treasury wallets + admin multisigs, betting pools, casino + Speed Markets
+    btc: fresh('house') ? [house.wallets.btc + house.admin.btc, house.pools.btc, house.games.btc].map(v => +v.toFixed(4)) : null,
     ethPrice: fresh('majors') ? Math.round(majors.eth * 100) / 100 : null,
     btcPrice: fresh('majors') ? Math.round(majors.btc) : null,
     liquidityUsd: fresh('liquidity') ? liq.totalUsd : null,
@@ -1146,9 +1161,9 @@ async function main(now, OUT) {
   if (betting) ctx.log(`Betting money${fresh('betting') ? '' : ' (carried over)'}: ${money(betting.usdc.idle)} USDC in pools (${money(betting.usdc.defaultPools)} default) + ${money(betting.usdc.onBets)} house share of ${betting.usdc.openBets} open bets; ${tokens(betting.over.idle)} OVER in pools + ${tokens(betting.over.onBets)} on bets`);
   if (fill?.added.length) {
     const sum = k => fill.added.reduce((a, e) => a + e[k], 0), rows = new Set(fill.added.map(e => e.date)).size;
-    ctx.log(`Earlier bankroll readings: ${rows} brought onto wallet list ${BANK} (${fill.added[0].date} to ${fill.added.at(-1).date}), adding on average ${money(sum('stable') / rows)} in stablecoins, ${(sum('eth') / rows).toFixed(3)} ETH and ${(sum('btc') / rows).toFixed(4)} BTC a reading`);
+    ctx.log(`Earlier bankroll readings: ${rows} brought onto wallet list ${BANK} (${fill.added[0].date} to ${fill.added.at(-1).date}, ${new Set(fill.added.map(e => e.address)).size} wallets), adding on average ${money(sum('stable') / rows)} in stablecoins, ${(sum('eth') / rows).toFixed(3)} ETH and ${(sum('btc') / rows).toFixed(4)} BTC a reading`);
   }
-  if (house) ctx.log(`House money${fresh('house') ? '' : ' (carried over)'}: treasury wallets ${money(house.wallets.stable)} stablecoins, ${house.wallets.eth.toFixed(2)} ETH, ${house.wallets.btc.toFixed(4)} BTC; ETH/BTC pools ${house.pools.eth.toFixed(2)} ETH, ${house.pools.btc.toFixed(4)} BTC (${Object.entries(house.pools.chains).map(([c, l]) => l.map(p => `${c} ${p.token} ${p.idle.toFixed(3)} in pools + ${p.onBets.toFixed(3)} on ${p.openBets}/${p.bets} bets`).join(', ')).join('; ')}); casino + Speed Markets ${money(house.games.stable)} stablecoins, ${house.games.eth.toFixed(2)} ETH, ${house.games.btc.toFixed(4)} BTC, ${tokens(house.games.over)} OVER${majors ? `; ETH ${money(majors.eth)}, BTC ${money(majors.btc)}` : ''}`);
+  if (house) ctx.log(`House money${fresh('house') ? '' : ' (carried over)'}: treasury wallets ${money(house.wallets.stable)} stablecoins, ${house.wallets.eth.toFixed(2)} ETH, ${house.wallets.btc.toFixed(4)} BTC${house.admin ? `; admin multisigs ${money(house.admin.stable)} stablecoins, ${house.admin.eth.toFixed(2)} ETH` : ''}; ETH/BTC pools ${house.pools.eth.toFixed(2)} ETH, ${house.pools.btc.toFixed(4)} BTC (${Object.entries(house.pools.chains).map(([c, l]) => l.map(p => `${c} ${p.token} ${p.idle.toFixed(3)} in pools + ${p.onBets.toFixed(3)} on ${p.openBets}/${p.bets} bets`).join(', ')).join('; ')}); casino + Speed Markets ${money(house.games.stable)} stablecoins, ${house.games.eth.toFixed(2)} ETH, ${house.games.btc.toFixed(4)} BTC, ${tokens(house.games.over)} OVER${majors ? `; ETH ${money(majors.eth)}, BTC ${money(majors.btc)}` : ''}`);
   if (pools) ctx.log(`Betting pools${fresh('pools') ? '' : ' (carried over)'}: ${money(pools.total)} idle USDC (${Object.entries(pools.chains).map(([c, v]) => `${c} ${money(v.usdc)} in round ${v.round}`).join(', ')})`);
   if (flows.ready) ctx.log(`Money in/out over ${flows.days} days: result ${money(flows.result)}, buybacks ${money(flows.buys)}, house money ${money(flows.change)}, other ${money(flows.other)}`);
   if (liq) ctx.log(`Liquidity: ${money(liq.totalUsd)} in ${liq.pools.length} pools`);

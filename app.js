@@ -466,7 +466,7 @@ function renderSummary() {
   tile(tiles, s.bankrollMode === 'full' ? 'House bankroll' : 'Treasury stablecoins', money(s.bankrollNow), {
     delta: s.change30, deltaLabel: '30 days',
     note: s.bankrollMode === 'full'
-      ? 'Stablecoins plus ETH and BTC at today’s prices, read onchain: treasury wallets, betting pools and open bets, casino and Speed Markets.'
+      ? 'Stablecoins plus ETH and BTC at today’s prices, read onchain: treasury wallets and Overtime’s admin multisigs, betting pools and open bets, casino and Speed Markets.'
       : (s.latestReading ? `From DefiLlama. Read onchain, the house holds ${money(s.latestReading.v)} in all, counting its betting pools, casino, Speed Markets, ETH and BTC.` : 'Treasury wallets, from DefiLlama.')
   });
 
@@ -500,10 +500,12 @@ function renderSummary() {
   if (house) {
     const p = house.pools, g = house.games;
     parts.push(`Its ETH and BTC pools hold ${coins(p.eth)} ETH and ${coins(p.btc, 2)} BTC, and the casino games and Speed Markets run on treasury money too: ${money(g.stable)} in stablecoins, ${coins(g.eth)} ETH and ${tokens(g.over)} OVER.`);
-    const eth = house.wallets.eth + p.eth + g.eth, btc = house.wallets.btc + p.btc + g.btc;
+    const a = house.admin || { stable: 0, eth: 0, btc: 0 };   // Overtime's admin multisigs; absent in older snapshots
+    const eth = house.wallets.eth + a.eth + p.eth + g.eth, btc = house.wallets.btc + a.btc + p.btc + g.btc;
     parts.push(`In all, the house holds ${coins(eth)} ETH and ${coins(btc, 2)} BTC${majors ? `, about ${money(eth * majors.eth + btc * majors.btc)} at today’s prices` : ''}.`);
     const base = house.wallets.chains && house.wallets.chains.base;
     if (base && base.stable >= 1000) parts.push(`DefiLlama doesn’t cover Base, where the treasury wallets hold another ${money(base.stable)} in stablecoins; the onchain readings include it.`);
+    if (a.stable >= 1000) parts.push(`They also include ${money(a.stable)} in stablecoins in Overtime’s admin multisigs, which DefiLlama doesn’t list as treasury.`);
   }
   if (extras.length) parts.push(`The treasury also holds ${extras.length > 1 ? `${extras.slice(0, -1).join(', ')} and ${extras[extras.length - 1]}` : extras[0]}.`);
   $('treasury-sub').textContent = parts.join(' ');

@@ -320,4 +320,9 @@ export async function runDay(w, outDir, dayOffset = 0) {
 }
 
 export const tempDir = () => mkdtemp(path.join(tmpdir(), 'overwatch-'));
-export const ADDR = { SAFE, TRE, SIGNERS, ARB_SAFE: OVER.treasuryLater[0].address };
+// Wallets that joined the bankroll later: the treasury Safes on Arbitrum and Optimism, and the admin multisig on each L2.
+const later = (chain, admin) => HOUSE.walletsLater.find(w => w.chain === chain && !!w.admin === admin).address;
+export const ADDR = {
+  SAFE, TRE, SIGNERS, ARB_SAFE: later('arbitrum', false), OP_SAFE: later('optimism', false),
+  ADMIN: { optimism: later('optimism', true), arbitrum: later('arbitrum', true), base: later('base', true) }
+};
