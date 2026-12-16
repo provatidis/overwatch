@@ -85,16 +85,16 @@
   "poolOver": 806639,
   "adminOver": 2119616,
   "houseOver": 19923412,
-  "walletStable": 2431434,
+  "walletStable": 2808040,
   "gamesUsdc": 120827,
   "gamesOver": 418767,
   "eth": [
-   311.117,
+   321.148,
    214.275,
    32.126
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.7628,
    0.0323
   ],
@@ -220,7 +220,7 @@
    "burnedRaw": "0",
    "events": []
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-24",
@@ -239,16 +239,16 @@
   "poolOver": 771778,
   "adminOver": 2119616,
   "houseOver": 19668917,
-  "walletStable": 2431434,
+  "walletStable": 2808581,
   "gamesUsdc": 121900,
   "gamesOver": 422474,
   "eth": [
-   310.617,
+   320.648,
    211.879,
    32.228
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.7538,
    0.0323
   ],
@@ -532,7 +532,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-25",
@@ -551,16 +551,16 @@
   "poolOver": 784740,
   "adminOver": 2119616,
   "houseOver": 19666038,
-  "walletStable": 2431434,
+  "walletStable": 2808610,
   "gamesUsdc": 123111,
   "gamesOver": 427800,
   "eth": [
-   310.617,
+   320.648,
    214.413,
    32.231
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.7604,
    0.0323
   ],
@@ -778,7 +778,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-26",
@@ -797,16 +797,16 @@
   "poolOver": 796657,
   "adminOver": 2119616,
   "houseOver": 19679637,
-  "walletStable": 2431434,
+  "walletStable": 2808881,
   "gamesUsdc": 124452,
   "gamesOver": 428176,
   "eth": [
-   310.617,
+   320.648,
    214.278,
    32.773
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.8629,
    0.0324
   ],
@@ -1044,7 +1044,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-27",
@@ -1063,16 +1063,16 @@
   "poolOver": 755340,
   "adminOver": 2119616,
   "houseOver": 19646755,
-  "walletStable": 2378408,
+  "walletStable": 2755883,
   "gamesUsdc": 124594,
   "gamesOver": 428560,
   "eth": [
-   309.617,
+   319.648,
    214.756,
    33.341
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.8698,
    0.0324
   ],
@@ -1320,7 +1320,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-28",
@@ -1339,16 +1339,16 @@
   "poolOver": 786266,
   "adminOver": 2119616,
   "houseOver": 19663509,
-  "walletStable": 2432940,
+  "walletStable": 2811208,
   "gamesUsdc": 114953,
   "gamesOver": 398073,
   "eth": [
-   313.913,
+   323.944,
    215.569,
    28.991
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.8609,
    0.0324
   ],
@@ -1586,7 +1586,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-29",
@@ -1605,16 +1605,16 @@
   "poolOver": 817841,
   "adminOver": 2119616,
   "houseOver": 19694845,
-  "walletStable": 2432940,
+  "walletStable": 2811336,
   "gamesUsdc": 116202,
   "gamesOver": 398274,
   "eth": [
-   313.913,
+   323.944,
    219.22,
    28.521
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.815,
    0.0324
   ],
@@ -1862,7 +1862,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-11-30",
@@ -1881,16 +1881,16 @@
   "poolOver": 751909,
   "adminOver": 2119616,
   "houseOver": 19665685,
-  "walletStable": 2375809,
+  "walletStable": 2754488,
   "gamesUsdc": 116223,
   "gamesOver": 397815,
   "eth": [
-   313.913,
+   323.944,
    216.003,
    28.715
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.764,
    0.0324
   ],
@@ -2149,7 +2149,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-01",
@@ -2168,16 +2168,16 @@
   "poolOver": 747802,
   "adminOver": 2119616,
   "houseOver": 19669937,
-  "walletStable": 2403872,
+  "walletStable": 2782822,
   "gamesUsdc": 118921,
   "gamesOver": 397834,
   "eth": [
-   312.742,
+   322.773,
    214.259,
    28.774
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.7612,
    0.0324
   ],
@@ -2455,7 +2455,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-03",
@@ -2474,16 +2474,16 @@
   "poolOver": 731435,
   "adminOver": 2119616,
   "houseOver": 19665616,
-  "walletStable": 2403872,
+  "walletStable": 2783656,
   "gamesUsdc": 119876,
   "gamesOver": 405061,
   "eth": [
-   312.692,
+   322.723,
    215.203,
    30.08
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.7764,
    0.0324
   ],
@@ -2751,7 +2751,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-04",
@@ -2770,16 +2770,16 @@
   "poolOver": 730033,
   "adminOver": 2119616,
   "houseOver": 19663951,
-  "walletStable": 2403872,
+  "walletStable": 2783810,
   "gamesUsdc": 119912,
   "gamesOver": 405602,
   "eth": [
-   312.692,
+   322.723,
    216.081,
    29.987
   ],
   "btc": [
-   0.3366,
+   0.3367,
    1.7842,
    0.0324
   ],
@@ -3027,7 +3027,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-05",
@@ -3046,16 +3046,16 @@
   "poolOver": 729791,
   "adminOver": 2119616,
   "houseOver": 19667444,
-  "walletStable": 2403572,
+  "walletStable": 2784020,
   "gamesUsdc": 119574,
   "gamesOver": 405516,
   "eth": [
-   309.892,
+   319.923,
    219.332,
    30.309
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.8468,
    0.0324
   ],
@@ -3333,7 +3333,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-06",
@@ -3352,16 +3352,16 @@
   "poolOver": 668520,
   "adminOver": 2119982,
   "houseOver": 19614398,
-  "walletStable": 2403572,
+  "walletStable": 2784107,
   "gamesUsdc": 121900,
   "gamesOver": 405479,
   "eth": [
-   309.892,
+   319.923,
    220.13,
    30.336
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.8674,
    0.0324
   ],
@@ -3610,7 +3610,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-07",
@@ -3629,16 +3629,16 @@
   "poolOver": 650715,
   "adminOver": 2120303,
   "houseOver": 19579672,
-  "walletStable": 2403572,
+  "walletStable": 2784712,
   "gamesUsdc": 121354,
   "gamesOver": 405066,
   "eth": [
-   309.892,
+   319.923,
    216.707,
    30.287
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.85,
    0.0324
   ],
@@ -3897,7 +3897,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-08",
@@ -3916,16 +3916,16 @@
   "poolOver": 641650,
   "adminOver": 2120303,
   "houseOver": 19007958,
-  "walletStable": 2370572,
+  "walletStable": 2751764,
   "gamesUsdc": 122157,
   "gamesOver": 406179,
   "eth": [
-   307.244,
+   317.275,
    219.047,
    30.104
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.8654,
    0.0324
   ],
@@ -4213,7 +4213,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-09",
@@ -4232,16 +4232,16 @@
   "poolOver": 651670,
   "adminOver": 2120303,
   "houseOver": 19016340,
-  "walletStable": 2370572,
+  "walletStable": 2751834,
   "gamesUsdc": 123233,
   "gamesOver": 406656,
   "eth": [
-   307.244,
+   317.275,
    220.059,
    29.666
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.8747,
    0.0324
   ],
@@ -4499,7 +4499,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-10",
@@ -4518,16 +4518,16 @@
   "poolOver": 651790,
   "adminOver": 2120320,
   "houseOver": 19009977,
-  "walletStable": 2370372,
+  "walletStable": 2751714,
   "gamesUsdc": 123755,
   "gamesOver": 405898,
   "eth": [
-   307.244,
+   317.275,
    217.99,
    28.091
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.9192,
    0.0324
   ],
@@ -4785,7 +4785,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-11",
@@ -4804,16 +4804,16 @@
   "poolOver": 657915,
   "adminOver": 2120320,
   "houseOver": 19013216,
-  "walletStable": 2330372,
+  "walletStable": 2712711,
   "gamesUsdc": 127982,
   "gamesOver": 406047,
   "eth": [
-   306.243,
+   316.274,
    216.813,
    26.783
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.9257,
    0.0324
   ],
@@ -5061,7 +5061,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-12",
@@ -5080,16 +5080,16 @@
   "poolOver": 668838,
   "adminOver": 2120320,
   "houseOver": 19025072,
-  "walletStable": 2330372,
+  "walletStable": 2714071,
   "gamesUsdc": 127574,
   "gamesOver": 406462,
   "eth": [
-   306.243,
+   316.274,
    219.418,
    26.059
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.9381,
    0.0324
   ],
@@ -5327,7 +5327,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-13",
@@ -5346,16 +5346,16 @@
   "poolOver": 651716,
   "adminOver": 2120320,
   "houseOver": 19023568,
-  "walletStable": 2330372,
+  "walletStable": 2714212,
   "gamesUsdc": 127924,
   "gamesOver": 407021,
   "eth": [
-   306.243,
+   316.274,
    219.943,
    26.064
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.9322,
    0.0324
   ],
@@ -5594,7 +5594,7 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-14",
@@ -5613,16 +5613,16 @@
   "poolOver": 655280,
   "adminOver": 2120723,
   "houseOver": 19022402,
-  "walletStable": 2366660,
+  "walletStable": 2751343,
   "gamesUsdc": 127123,
   "gamesOver": 406980,
   "eth": [
-   306.243,
+   316.274,
    220.889,
    25.798
   ],
   "btc": [
-   0.2966,
+   0.2967,
    1.9192,
    0.0324
   ],
@@ -5880,44 +5880,44 @@
     }
    ]
   },
-  "bank": 2
+  "bank": 3
  },
  {
   "date": "2026-12-16",
-  "price": 0.15298,
-  "mcap": 8059620.719982403,
+  "price": 0.152857,
+  "mcap": 8052991.753747901,
   "treasuryStable": 2575011,
   "def": 6,
-  "bank": 2,
-  "poolUsdc": 449640,
-  "bettingUsdc": 776596,
-  "bettingOver": 1371600,
-  "circulating": 52682462,
-  "burned": 16737538,
-  "buybackInventory": 130280,
-  "float": 32613144,
+  "bank": 3,
+  "poolUsdc": 447085,
+  "bettingUsdc": 776415,
+  "bettingOver": 1371678,
+  "circulating": 52683062,
+  "burned": 16736938,
+  "buybackInventory": 131566,
+  "float": 32612816,
   "treasuryOver": 15312235,
-  "poolOver": 651973,
+  "poolOver": 648773,
   "adminOver": 2120723,
-  "houseOver": 19939038,
-  "swapOver": 725851,
-  "walletStable": 2516667,
-  "gamesUsdc": 112042,
+  "houseOver": 19938680,
+  "swapOver": 725415,
+  "walletStable": 2901744,
+  "gamesUsdc": 112242,
   "gamesOver": 408629,
   "eth": [
-   319.94,
-   223.484,
-   28.247
+   329.971,
+   223.486,
+   27.451
   ],
   "btc": [
-   0.2266,
+   0.2267,
    2.0514,
    0.0324
   ],
-  "ethPrice": 1313.42,
-  "btcPrice": 42768,
-  "liquidityUsd": 574069,
-  "volume24h": 8072,
+  "ethPrice": 1310.5,
+  "btcPrice": 42682,
+  "liquidityUsd": 573848,
+  "volume24h": 8083,
   "checks": {
    "bankroll": "good",
    "trend": "pending",
@@ -5928,28 +5928,28 @@
   "houseTransfers": {
    "blocks": {
     "ethereum": {
-     "number": 26643895,
-     "hash": "0x7f5374c71349c6ca5562615160b172ac26f48548ad085ff4aee7358f414a6c2a",
-     "timestamp": 1797436247
+     "number": 26644085,
+     "hash": "0x3093d8ec5243a6f867e2291b573d3d2fe78bd5bc907b6ff49495e68702be0e33",
+     "timestamp": 1797438551
     },
     "optimism": {
-     "number": 160918711,
-     "hash": "0x4812a8c37e3585ef80bc60c602cefb086ae1356242df6d4435735e4e7dea6275",
-     "timestamp": 1797436199
+     "number": 160919876,
+     "hash": "0x15fb46c0401cfe43572847ae2b8d37bf70f36fa0404c900133739cb8b524deb8",
+     "timestamp": 1797438529
     },
     "arbitrum": {
-     "number": 533884398,
-     "hash": "0x473f409b626591fe89470914daf14bd838268e5e9ccc4cb8241f44ed95201271",
-     "timestamp": 1797436195
+     "number": 533892865,
+     "hash": "0xe00ed754353321da2866bd9191787237920166203e363bb38c5a16b59cd53348",
+     "timestamp": 1797438419
     },
     "base": {
-     "number": 71229288,
-     "hash": "0xe3c3689f000c4459d49f94c1c1b31f33c26da2c6748dcf977600e096db411cfa",
-     "timestamp": 1797436233
+     "number": 71240775,
+     "hash": "0xe2a3d0c466087ce8f18beb36e08a4fb803b9ff177cdf12aef3cc094d9972bc2e",
+     "timestamp": 1797438530
     }
    },
    "startDate": "2026-12-16",
-   "asOf": 1797437127,
+   "asOf": 1797439581,
    "ownersByChain": {
     "ethereum": [
      "0x1777c6d588fd931751762836811529c0073d6376",
@@ -6046,7 +6046,7 @@
     ]
    },
    "inventoryRaw": {
-    "optimism": "130279634906216734723738",
+    "optimism": "131566258831459969374186",
     "base": "0"
    },
    "boughtRaw": "0",

@@ -208,5 +208,845 @@
   "stable": 50000,
   "eth": 43.485254,
   "btc": 0
+ },
+ {
+  "date": "2026-11-23",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 159922978,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-23",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 159922978,
+  "stable": 139231.44,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-23",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 526833713,
+  "stable": 17709.17,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-23",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 61271796,
+  "stable": 19740.06,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-24",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 159975819,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-24",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 159975819,
+  "stable": 139409.64,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-24",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 527217197,
+  "stable": 17729.17,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-24",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 61800206,
+  "stable": 20082.92,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-25",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160008260,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-25",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160008260,
+  "stable": 139413.64,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-25",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 527443229,
+  "stable": 17729.17,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-25",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 62124653,
+  "stable": 20107.92,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-26",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160050602,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-26",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160050602,
+  "stable": 139444.43,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-26",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 527738713,
+  "stable": 17729.17,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-26",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 62548828,
+  "stable": 20348.16,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-27",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160093683,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-27",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160093683,
+  "stable": 139448.43,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-27",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 528019022,
+  "stable": 17729.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-27",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 62980800,
+  "stable": 20371.46,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-28",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160135354,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-28",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160135354,
+  "stable": 139549.68,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-28",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 528282937,
+  "stable": 18028.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-28",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 63395593,
+  "stable": 20764.36,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-29",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160179286,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-29",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160179286,
+  "stable": 139617.68,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-29",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 528561837,
+  "stable": 18038.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-29",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 63835299,
+  "stable": 20814.76,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-11-30",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160226337,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-30",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160226337,
+  "stable": 139690.68,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-30",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 528879249,
+  "stable": 18183.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-11-30",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 64303719,
+  "stable": 20879.58,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-01",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160282443,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-01",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160282443,
+  "stable": 139840.68,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-01",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 529276124,
+  "stable": 18241.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-01",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 64866325,
+  "stable": 20942.58,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-03",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160334809,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-03",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160334809,
+  "stable": 140070.68,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-03",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 529643991,
+  "stable": 18691.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-03",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 65390438,
+  "stable": 21096.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-04",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160380669,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-04",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160380669,
+  "stable": 140155.24,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-04",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 529998543,
+  "stable": 18711.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-04",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 65849480,
+  "stable": 21146.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-05",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160438262,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-05",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160438262,
+  "stable": 140479.63,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-05",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 530449747,
+  "stable": 18781.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-05",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 66427338,
+  "stable": 21261.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-06",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160481921,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-06",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160481921,
+  "stable": 140556.64,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-06",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 530789224,
+  "stable": 18791.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-06",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 66861256,
+  "stable": 21261.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-07",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160528381,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-07",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160528381,
+  "stable": 140662.3,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-07",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 531140469,
+  "stable": 19281.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-07",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 67325865,
+  "stable": 21271.19,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-08",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160571945,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-08",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160571945,
+  "stable": 140694.3,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-08",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 531453770,
+  "stable": 19291.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-08",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 67761770,
+  "stable": 21281.19,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-09",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160619513,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-09",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160619513,
+  "stable": 140710.1,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-09",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 531794279,
+  "stable": 19291.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-09",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 68236004,
+  "stable": 21335.19,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-10",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160665860,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-10",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160665860,
+  "stable": 140786.88,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-10",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 532138209,
+  "stable": 19291.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-10",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 68700574,
+  "stable": 21338.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-11",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160711179,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-11",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160711179,
+  "stable": 141057.88,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-11",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 532464229,
+  "stable": 19721.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-11",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 69153722,
+  "stable": 21634.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-12",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160752185,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-12",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160752185,
+  "stable": 141375.85,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-12",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 532750326,
+  "stable": 20133.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-12",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 69564657,
+  "stable": 22264.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-13",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160794383,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-13",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160794383,
+  "stable": 141496.85,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-13",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 533023557,
+  "stable": 20143.23,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-13",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 69987006,
+  "stable": 22274.18,
+  "eth": 0.358994,
+  "btc": 0.000123
+ },
+ {
+  "date": "2026-12-14",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0x489863b61c625a15c74fb4c21486bacb4a3937ab",
+  "block": 160840757,
+  "stable": 199925.47,
+  "eth": 9.326544,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-14",
+  "bank": 3,
+  "chain": "optimism",
+  "address": "0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8",
+  "block": 160840757,
+  "stable": 141839.61,
+  "eth": 0.004999,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-14",
+  "bank": 3,
+  "chain": "arbitrum",
+  "address": "0x0089282ac624bbbda7ec472d63ee99643d7edf4a",
+  "block": 533335969,
+  "stable": 20301.25,
+  "eth": 0.340633,
+  "btc": 0
+ },
+ {
+  "date": "2026-12-14",
+  "bank": 3,
+  "chain": "base",
+  "address": "0xf334412b96fe4a9fc0a93d6297574a3b30217e64",
+  "block": 70449720,
+  "stable": 22616.19,
+  "eth": 0.358994,
+  "btc": 0.000123
  }
 ]
