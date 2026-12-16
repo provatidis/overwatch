@@ -230,6 +230,14 @@ async function buybackInventorySnapshot() {
   return { raw: Object.fromEntries(entries), total: entries.reduce((n, [, raw]) => n + toTokens(BigInt(raw)), 0) };
 }
 
+// OVER waiting in the THALES-to-OVER swap contracts. Overtime's multisigs own them and the
+// treasury tops them up, so it is the house's until a THALES holder swaps.
+async function swapSnapshot() {
+  const entries = await Promise.all(Object.entries(OVER.swapContracts).map(async ([chain, address]) =>
+    [chain, toTokens(await ethCall(chain, OVER.tokens[chain], SEL.balanceOf + addrWord(address)))]));
+  return { total: entries.reduce((n, [, amount]) => n + amount, 0), chains: Object.fromEntries(entries) };
+}
+
 // Idle USDC in each chain's sportsbook liquidity pool: the current round's pool contract.
 async function poolSnapshot() {
   const out = { chains: {}, total: 0 };
@@ -469,11 +477,13 @@ async function adminSnapshot(contractsList) {
   return out;
 }
 
-function transferScope(admin, overCapital) {
+// Whose transfers are read: the treasury, the admin multisigs, the buyback contracts and, from
+// definition 5, the THALES swap contracts. Adding an owner starts a new comparison series.
+function transferScope(admin, overCapital, withSwap = true) {
   const ownersByChain = {}, internalByChain = {};
   const addresses = values => [...new Set(values.filter(Boolean).map(a => a.toLowerCase()))].sort();
   for (const chain of chains) {
-    ownersByChain[chain] = addresses([...OVER.treasury, ...Object.keys(admin.chains[chain] || {}), OVER.buybackContracts[chain]]);
+    ownersByChain[chain] = addresses([...OVER.treasury, ...Object.keys(admin.chains[chain] || {}), OVER.buybackContracts[chain], withSwap ? OVER.swapContracts[chain] : null]);
     internalByChain[chain] = addresses([
       ...ownersByChain[chain], OVER.overPools[chain], ...Object.values(HOUSE.games[chain] || {}),
       ...(overCapital[chain]?.pools || []).map(p => p.address)
@@ -484,8 +494,10 @@ function transferScope(admin, overCapital) {
 
 // Replay only the inputs to the house check, using the same contracts, pool accounting and
 // rounding as the daily job. Historical holder rankings are unnecessary for these four chains.
-export async function historicalHouseReading({ blocks, env = process.env, fetchImpl, rpc }) {
+// Rows published before definition 5 left the THALES swap contracts out of the house.
+export async function historicalHouseReading({ blocks, env = process.env, fetchImpl, rpc, def = 5 }) {
   if (!chains.every(chain => Number.isSafeInteger(blocks?.[chain]?.number))) throw new Error('four block boundaries required');
+  const withSwap = def >= 5;
   const saved = ctx;
   ctx = { ...ctx, blocks, env, rpc, fetch: fetchImpl || globalThis.fetch, errors: [] };
   try {
@@ -504,12 +516,14 @@ export async function historicalHouseReading({ blocks, env = process.env, fetchI
     }
     const betting = summarizeCurrency(overCapital);
     if (!betting) throw new Error('historical OVER pools incomplete');
-    const house = supply.treasury + admin.total + betting.total + Math.round(games);
+    const swap = withSwap ? (await swapSnapshot()).total : 0;
+    const house = supply.treasury + admin.total + betting.total + Math.round(games) + swap;
     return {
       houseOver: Math.round(house), treasuryOver: Math.round(supply.treasury), adminOver: Math.round(admin.total),
-      bettingOver: betting.total, gamesOver: Math.round(games), inventoryRaw, buybackInventory: Math.round(inventory),
+      bettingOver: betting.total, gamesOver: Math.round(games), ...(withSwap ? { swapOver: Math.round(swap) } : {}),
+      inventoryRaw, buybackInventory: Math.round(inventory),
       circulating: Math.round(supply.circulating), burned: Math.round(supply.burned),
-      float: Math.round(supply.circulating - house - inventory), ...transferScope(admin, overCapital)
+      float: Math.round(supply.circulating - house - inventory), ...transferScope(admin, overCapital, withSwap)
     };
   } finally { ctx = saved; }
 }
@@ -779,7 +793,7 @@ async function main(now, OUT) {
   ctx.blocks = await step('finalized block boundaries', () => finalizedBlocks(now));
   const series = (name, url, prevRows) => step(name, async () =>
     checkSeries(name, dailySeries(await getJSON(url)).map(p => [p.t, Math.round(p.v)]), prevRows, now));
-  const [revFresh, buyFresh, treJ, price, liquidity, governance, poolsFresh, inventoryFresh] = await Promise.all([
+  const [revFresh, buyFresh, treJ, price, liquidity, governance, poolsFresh, inventoryFresh, swapFresh] = await Promise.all([
     series('house result', 'https://api.llama.fi/summary/fees/overtime?dataType=dailyRevenue&excludeTotalDataChartBreakdown=true', prev && prev.revenue),
     series('buybacks', 'https://api.llama.fi/summary/fees/overtime?dataType=dailyHoldersRevenue&excludeTotalDataChartBreakdown=true', prev && prev.buybacks),
     step('treasury', async () => {
@@ -791,7 +805,8 @@ async function main(now, OUT) {
     step('liquidity', liquiditySnapshot),
     step('governance', governanceSnapshot),
     step('betting pools', poolSnapshot),
-    step('buyback inventory', buybackInventorySnapshot)
+    step('buyback inventory', buybackInventorySnapshot),
+    step('THALES swap contracts', swapSnapshot)
   ]);
 
   // Each source is either fresh today or carried over from the last good snapshot with its own
@@ -807,6 +822,7 @@ async function main(now, OUT) {
 
   const fresh = name => sources[name] && sources[name].ok;
   const inventory = settle('buybackInventory', inventoryFresh?.total, prev?.supply?.buybackInventory);
+  const swap = settle('swap', swapFresh, prev?.swap);
   const revRows = settle('revenue', revFresh, prev && prev.revenue);
   const buyRows = settle('buybacks', buyFresh, prev && prev.buybacks);
   const treasury = treJ ? parseTreasury(treJ) : null;
@@ -830,19 +846,21 @@ async function main(now, OUT) {
   const house = settle('house', houseFresh, prev && prev.house);
   const majors = settle('majors', majorsFresh, prev && prev.majors);
   // The house's own OVER isn't free float: the treasury wallets, Overtime's admin multisigs, its
-  // OVER in the betting pools (every round, plus its share of open OVER bets), and the OVER in the
-  // casino games' and Speed Markets' bankrolls.
+  // OVER in the betting pools (every round, plus its share of open OVER bets), the OVER in the
+  // casino games' and Speed Markets' bankrolls, and the OVER waiting in the THALES swap contracts.
   if (supplyFresh && betting && admin) {
     const gamesOver = house ? house.games.over : 0;
+    const swapOver = swap ? swap.total : 0;
     supplyFresh.adminOver = admin.total;
     supplyFresh.overPools = betting.over.total;
     supplyFresh.gamesOver = house ? gamesOver : null;
-    supplyFresh.house = supplyFresh.treasury + admin.total + betting.over.total + gamesOver;
+    supplyFresh.swapOver = swap ? swapOver : null;
+    supplyFresh.house = supplyFresh.treasury + admin.total + betting.over.total + gamesOver + swapOver;
   }
   if (supplyFresh) {
     const lower = a => a.toLowerCase();
     const exclude = new Set([
-      ...DEAD, ...OVER.treasury, ...Object.values(OVER.buybackContracts), ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools),
+      ...DEAD, ...OVER.treasury, ...Object.values(OVER.buybackContracts), ...Object.values(OVER.swapContracts), ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools),
       ...Object.values(supplyFresh.chains).flatMap(c => (c.lockedBy || []).map(l => l.address)),
       ...Object.values((admin && admin.chains) || {}).flatMap(o => Object.keys(o)),
       ...Object.values(HOUSE.games).flatMap(g => Object.values(g)),
@@ -853,7 +871,7 @@ async function main(now, OUT) {
   const supply = settle('supply', supplyFresh, prev?.supply ? { ...prev.supply } : null);
   if (supply) {
     supply.buybackInventory = inventory;
-    const complete = ['supply', 'contracts', 'admin', 'betting', 'house', 'buybackInventory'].every(fresh);
+    const complete = ['supply', 'contracts', 'admin', 'betting', 'house', 'swap', 'buybackInventory'].every(fresh);
     supply.float = complete ? supply.circulating - supply.house - inventory : null;
     supply.floatUsd = ok(supply.float) && fresh('price') ? supply.float * priceData.usd : null;
   }
@@ -872,8 +890,9 @@ async function main(now, OUT) {
     treasuryStable: fresh('treasury') && treasuryNow ? Math.round(treasuryNow.stable) : null,
     // 2: betting money counts every pool and open bets; 3: house OVER counts the admin multisigs;
     // 4: the house's money and OVER count the casino, Speed Markets and its ETH and BTC, with the
-    // treasury's stablecoins read onchain (Base included).
-    def: 4,
+    // treasury's stablecoins read onchain (Base included); 5: house OVER counts the THALES swap
+    // contracts.
+    def: 5,
     poolUsdc: fresh('pools') ? pools.total : null,
     bettingUsdc: fresh('betting') ? betting.usdc.total : null,
     bettingOver: fresh('betting') ? betting.over.total : null,
@@ -884,7 +903,8 @@ async function main(now, OUT) {
     treasuryOver: fresh('supply') ? Math.round(supply.treasury) : null,
     poolOver: fresh('overPools') ? overPools.total : null,
     adminOver: fresh('admin') ? Math.round(admin.total) : null,
-    houseOver: fresh('supply') && fresh('betting') && fresh('admin') && fresh('house') ? Math.round(supply.treasury + admin.total + betting.over.total + house.games.over) : null,
+    houseOver: fresh('supply') && fresh('betting') && fresh('admin') && fresh('house') && fresh('swap') ? Math.round(supply.treasury + admin.total + betting.over.total + house.games.over + swap.total) : null,
+    swapOver: fresh('swap') ? Math.round(swap.total) : null,
     walletStable: fresh('house') ? Math.round(house.wallets.stable) : null,
     gamesUsdc: fresh('house') ? Math.round(house.games.stable) : null,
     gamesOver: fresh('house') ? Math.round(house.games.over) : null,
@@ -899,7 +919,7 @@ async function main(now, OUT) {
   // Always rebuild a day's interval from the last complete earlier date. Reruns replace the
   // same interval, and an outage leaves earlier cursors available for the next successful scan.
   const previous = history.filter(h => h.date < date && h.houseTransfers).at(-1)?.houseTransfers;
-  const transferFresh = ctx.blocks && ['contracts', 'admin', 'betting', 'house', 'supply', 'buybackInventory'].every(fresh)
+  const transferFresh = ctx.blocks && ['contracts', 'admin', 'betting', 'house', 'supply', 'swap', 'buybackInventory'].every(fresh)
     ? await step('house transfers', () => houseTransferCheckpoint({
         blocks: ctx.blocks, previous, date, asOf: now, inventoryRaw: inventoryFresh.raw, ...transferScope(admin, capital.over)
       })) : null;
@@ -943,6 +963,7 @@ async function main(now, OUT) {
     betting,
     capital,
     house,
+    swap,
     majors,
     checks,
     errors: ctx.errors,
@@ -965,6 +986,7 @@ async function main(now, OUT) {
   ctx.log(`Snapshot ${date}: ${checks.map(c => `${c.id}=${c.state}${c.stale ? ' (stale)' : ''}`).join(', ')}`);
   if (stats.lastT) ctx.log(`Completed days through ${fmtDate(stats.lastT)}: 30d result ${money(stats.rev30)}, buybacks ${money(stats.buy30)}`);
   if (supply) ctx.log(`Supply${fresh('supply') ? '' : ' (carried over)'}: circulating ${Math.round(supply.circulating)}, treasury ${Math.round(supply.treasury)}`);
+  if (swap) ctx.log(`THALES swap contracts${fresh('swap') ? '' : ' (carried over)'}: ${tokens(swap.total)} OVER (${Object.entries(swap.chains).map(([c, v]) => `${c} ${tokens(v)}`).join(', ')})`);
   if (overPools) ctx.log(`OVER pools${fresh('overPools') ? '' : ' (carried over)'}: ${tokens(overPools.total)} OVER (${Object.entries(overPools.chains).map(([c, v]) => `${c} ${tokens(v.over)} in round ${v.round}`).join(', ')})`);
   if (betting) ctx.log(`Betting money${fresh('betting') ? '' : ' (carried over)'}: ${money(betting.usdc.idle)} USDC in pools (${money(betting.usdc.defaultPools)} default) + ${money(betting.usdc.onBets)} house share of ${betting.usdc.openBets} open bets; ${tokens(betting.over.idle)} OVER in pools + ${tokens(betting.over.onBets)} on bets`);
   if (house) ctx.log(`House money${fresh('house') ? '' : ' (carried over)'}: treasury wallets ${money(house.wallets.stable)} stablecoins, ${house.wallets.eth.toFixed(2)} ETH, ${house.wallets.btc.toFixed(4)} BTC; ETH/BTC pools ${house.pools.eth.toFixed(2)} ETH, ${house.pools.btc.toFixed(4)} BTC (${Object.entries(house.pools.chains).map(([c, l]) => l.map(p => `${c} ${p.token} ${p.idle.toFixed(3)} in pools + ${p.onBets.toFixed(3)} on ${p.openBets}/${p.bets} bets`).join(', ')).join('; ')}); casino + Speed Markets ${money(house.games.stable)} stablecoins, ${house.games.eth.toFixed(2)} ETH, ${house.games.btc.toFixed(4)} BTC, ${tokens(house.games.over)} OVER${majors ? `; ETH ${money(majors.eth)}, BTC ${money(majors.btc)}` : ''}`);

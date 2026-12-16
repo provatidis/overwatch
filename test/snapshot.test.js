@@ -1,7 +1,7 @@
 // Scenario tests: the real snapshot job, run day by day against the fake world.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { browserHistory } from '../lib/browser-history.js';
 import { OVER } from '../lib/config.js';
@@ -33,8 +33,9 @@ test('a normal first run publishes everything and alerts nothing', async () => {
     }
   });
   assert.equal(r.history.at(-1).bettingUsdc, 656_300);
-  assert.equal(r.history.at(-1).def, 4);
+  assert.equal(r.history.at(-1).def, 5);
   assert.equal(r.history.at(-1).houseOver, 16_462_617);
+  assert.equal(r.history.at(-1).swapOver, 0);
   assert.equal(r.stats.lastT, Math.floor(T0 / DAY) * DAY - DAY); // today is left out
   assert.equal(w.issues.length, 0);
 });
@@ -448,4 +449,80 @@ test('a missing SafeBox receipt invalidates the interval until the totals reconc
   assert.equal(recovered.history.at(-1).houseTransfers.boughtRaw, '0');
   assert.equal(check(recovered, 'houseOver').state, 'alert');
   assert.equal(w.issues.length, 1);
+});
+
+test('the THALES swap contracts count as house OVER: a top-up is not an outflow, a payout is', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  const swap = OVER.swapContracts.optimism, user = '0x' + '7'.repeat(40);
+  w.wallets.optimism[swap] = 100_000;
+  w.wallets.arbitrum[OVER.swapContracts.arbitrum] = 50_000;
+  const first = await runDay(w, dir, 0);
+  assert.deepEqual(first.next.errors, []);
+  assert.equal(first.next.swap.total, 150_000);
+  assert.deepEqual(first.next.swap.chains, { ethereum: 0, optimism: 100_000, arbitrum: 50_000, base: 0 });
+  assert.equal(first.next.supply.swapOver, 150_000);
+  assert.equal(Math.round(first.next.supply.house), 16_462_617 + 150_000);
+  assert.equal(Math.round(first.next.supply.float), 53_933_062 - 16_462_617 - 150_000);
+  assert.deepEqual([first.history.at(-1).def, first.history.at(-1).swapOver, first.history.at(-1).houseOver], [5, 150_000, 16_612_617]);
+  assert.ok(first.history.at(-1).houseTransfers.ownersByChain.optimism.includes(swap));
+  // The swap contracts aren't outside holders.
+  assert.ok(!first.next.supply.wallets.some(x => Object.values(OVER.swapContracts).includes(x.address)));
+
+  // The treasury refills the Optimism contract with 300K, and a THALES holder swaps for 20K.
+  w.wallets.optimism[ADDR.TRE] -= 300_000;
+  w.wallets.optimism[swap] += 280_000;
+  w.transfer('optimism', 1, ADDR.TRE, swap, 300_000);
+  w.transfer('optimism', 1, swap, user, 20_000);
+  const r = await runDay(w, dir, 1);
+  const c = check(r, 'houseOver');
+  assert.equal(c.state, 'good');
+  assert.ok(Math.abs(c.value - -20_000 / 16_612_617) < 1e-7, String(c.value));   // within a token: the row keeps whole tokens
+  assert.match(c.text, /the THALES swap contracts \(\+280K\)/);
+  const events = r.history.at(-1).houseTransfers.events.filter(e => e.kind !== 'purchase');
+  assert.deepEqual(events.map(e => [e.kind, e.from, e.to]), [['internal', ADDR.TRE, swap], ['external', swap, user]]);
+  assert.match(r.next.alertDetail.houseOver, /Internal transfer · 300,000 OVER · Optimism · treasury to THALES swap contract/);
+  assert.match(r.next.alertDetail.houseOver, /1 THALES swap payout totaling 20,000 OVER/);
+  assert.equal(w.issues.length, 0);
+
+  // A failed read of the contracts withholds float and the grade, and never counts as zero.
+  w.fail.add('swap');
+  const down = await runDay(w, dir, 2);
+  assert.equal(down.next.sources.swap.ok, false);
+  assert.equal(down.next.swap.total, 430_000);          // carried over
+  assert.equal(down.next.supply.float, null);
+  assert.deepEqual([down.history.at(-1).swapOver, down.history.at(-1).houseOver, down.history.at(-1).houseTransfers], [null, null, null]);
+  assert.equal(check(down, 'houseOver').stale, true);
+  assert.equal(w.issues.length, 0);
+});
+
+test('readings from before the swap contracts were counted restart the comparison, not an inflow', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  const swap = OVER.swapContracts.optimism;
+  w.wallets.optimism[swap] = 300_000;
+  const before = await runDay(w, dir, 0);
+  // Rewrite day 0 the way the job published it before definition 5.
+  const file = path.join(dir, 'history.json');
+  const rows = JSON.parse(await readFile(file, 'utf8'));
+  const row = rows.at(-1), all = new Set(Object.values(OVER.swapContracts));
+  row.def = 4;
+  row.houseOver -= row.swapOver;
+  row.float += row.swapOver;
+  delete row.swapOver;
+  for (const list of ['ownersByChain', 'internalByChain']) for (const chain of Object.keys(row.houseTransfers[list])) {
+    row.houseTransfers[list][chain] = row.houseTransfers[list][chain].filter(a => !all.has(a));
+  }
+  await writeFile(file, JSON.stringify(rows));
+
+  const r = await runDay(w, dir, 1);
+  const c = check(r, 'houseOver'), checkpoint = r.history.at(-1).houseTransfers;
+  assert.equal(c.state, 'pending');
+  assert.equal(checkpoint.startDate, r.history.at(-1).date);
+  assert.deepEqual([checkpoint.boughtRaw, checkpoint.events.length], ['0', 0]);
+  assert.equal(r.history.at(-1).houseOver, before.history.at(-1).houseOver);
+  assert.deepEqual(r.stats.overEvidence.float, []);
+  assert.equal(w.issues.length, 0);
+  // The next day compares two readings made on the same basis.
+  const next = await runDay(w, dir, 2);
+  assert.equal(check(next, 'houseOver').state, 'good');
+  assert.equal(next.stats.overBase.t, Date.parse(r.history.at(-1).date) / 1000);
 });

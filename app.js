@@ -350,6 +350,11 @@ function showHouseEvidence(parent, evidence) {
       receiptList(evidence.movements.slice(3), details);
     }
   }
+  if (evidence.swaps?.length) {
+    const details = el('details', 'receipt-details', null, parent);
+    el('summary', null, evidence.swapSummary, details);
+    receiptList(evidence.swaps, details);
+  }
   if (evidence.purchases.length) {
     const details = el('details', 'receipt-details', null, parent);
     el('summary', null, evidence.summary, details);
@@ -399,7 +404,7 @@ function verdict(parent, checks) {
 // ---------- State ----------
 const state = { range: 365, mode: 'month', data: null, now: null, rev: null, buy: null, treasury: null, price: null, history: [], loaded: false };
 
-const SOURCE_NAMES = { houseTransfers: 'OVER transfer records', buybackInventory: 'buyback inventory', admin: 'admin multisigs', revenue: 'house result', buybacks: 'buybacks', treasury: 'treasury', pools: 'betting pools', overPools: 'OVER pools', betting: 'betting money', house: 'casino, Speed Markets, ETH and BTC', majors: 'ETH and BTC prices', contracts: 'pool contracts', price: 'price', supply: 'supply', liquidity: 'liquidity', governance: 'governance' };
+const SOURCE_NAMES = { houseTransfers: 'OVER transfer records', swap: 'THALES swap contracts', buybackInventory: 'buyback inventory', admin: 'admin multisigs', revenue: 'house result', buybacks: 'buybacks', treasury: 'treasury', pools: 'betting pools', overPools: 'OVER pools', betting: 'betting money', house: 'casino, Speed Markets, ETH and BTC', majors: 'ETH and BTC prices', contracts: 'pool contracts', price: 'price', supply: 'supply', liquidity: 'liquidity', governance: 'governance' };
 const staleSources = () => Object.entries((state.data && state.data.sources) || {}).filter(([, v]) => !v.ok);
 const sourceDate = name => { const v = state.data && state.data.sources && state.data.sources[name]; return v && v.asOf ? fmtDate(v.asOf) : 'an earlier day'; };
 
@@ -581,7 +586,7 @@ function renderSupply() {
     : `${pct(sup.burned / sup.max)} of the maximum. Daily burn shows from the second snapshot.`;
   tile(tiles, 'Burned so far', tokens(sup.burned), { unit: 'OVER', note: burnNote });
   if (ok(sup.house)) {
-    const where = [`${tokens(sup.treasury)} in treasury wallets`, ok(sup.adminOver) ? `${tokens(sup.adminOver)} in Overtime’s admin multisigs` : null, `${tokens(sup.overPools)} in the OVER betting pools and open bets`, ok(sup.gamesOver) ? `${tokens(sup.gamesOver)} in the casino and Speed Markets` : null].filter(Boolean);
+    const where = [`${tokens(sup.treasury)} in treasury wallets`, ok(sup.adminOver) ? `${tokens(sup.adminOver)} in Overtime’s admin multisigs` : null, `${tokens(sup.overPools)} in the OVER betting pools and open bets`, ok(sup.gamesOver) ? `${tokens(sup.gamesOver)} in the casino and Speed Markets` : null, ok(sup.swapOver) && sup.swapOver > 0 ? `${tokens(sup.swapOver)} in the THALES swap contracts` : null].filter(Boolean);
     tile(tiles, 'Held by the house', tokens(sup.house), { unit: 'OVER', note: `${pct(sup.house / sup.circulating)} of circulating: ${where.slice(0, -1).join(', ')} and ${where[where.length - 1]}` });
   } else {
     tile(tiles, 'Held by the treasury', tokens(sup.treasury), { unit: 'OVER', note: `${pct(sup.treasury / sup.circulating)} of circulating supply. The OVER betting pools didn’t load.` });
@@ -594,7 +599,8 @@ function renderSupply() {
       ? (sources.buybackInventory?.ok ? 'Held in the Optimism and Base buyback contracts.' : `Last verified ${sourceDate('buybackInventory')}.`)
       : 'Awaiting balances from both buyback contracts.'
   });
-  const floatReady = ['supply', 'betting', 'admin', 'house', 'contracts', 'buybackInventory'].every(name => sources[name]?.ok)
+  // A snapshot from before the THALES swap contracts were read has no entry for them.
+  const floatReady = ['supply', 'betting', 'admin', 'house', 'contracts', 'buybackInventory', ...('swap' in sources ? ['swap'] : [])].every(name => sources[name]?.ok)
     && ok(inventory) && ok(sup.float);
   tile(tiles, 'Estimated free float', floatReady ? tokens(sup.float) : '—', {
     unit: 'OVER',
@@ -623,28 +629,34 @@ function renderSupply() {
   }
   if (ok(sup.adminOver) && sup.adminOver > 0) notes.push(`The house’s OVER includes ${tokens(sup.adminOver)} in Overtime’s admin multisigs, the wallets that hold the betting pools’ upgrade key. DefiLlama doesn’t count them as treasury, but Overtime controls them, so they aren’t free float here.`);
   if (ok(sup.gamesOver) && sup.gamesOver > 0) notes.push(`The house’s OVER also includes the ${tokens(sup.gamesOver)} in the casino games’ and Speed Markets’ bankrolls, which run on treasury money.`);
+  if (ok(sup.swapOver) && sup.swapOver > 0) notes.push(`It includes the ${tokens(sup.swapOver)} waiting in the THALES swap contracts too. Holders of THALES, the token OVER replaced, trade it in for OVER there. Overtime’s multisigs own those contracts and the treasury refills them, so that OVER only reaches the market when someone swaps.`);
   $('supply-note').textContent = notes.join(' ');
 
   const op = (state.data.betting && state.data.betting.over && state.data.betting.over.chains) || {};
   const adm = (state.data.admin && state.data.admin.chains) || {};
   const adminOn = chain => (adm[chain] ? Object.values(adm[chain]).reduce((a, b) => a + b, 0) : null);
   const games = (state.data.house && state.data.house.games && state.data.house.games.chains) || {};
-  const rows = Object.entries(sup.chains || {}).map(([chain, c]) => [chainName(chain), tokens(c.total), tokens(c.locked), tokens(c.dead), tokens(c.treasury), adminOn(chain) != null ? tokens(adminOn(chain)) : '—', op[chain] ? tokens(op[chain].idle + op[chain].onBets) : '—', games[chain] ? tokens(games[chain].over) : '—', tokens(c.total - c.locked - c.dead)]);
-  table($('supply-table'), ['Chain', 'Contract supply', 'Locked in bridge', 'Burn addresses', 'Treasury wallets', 'Admin multisigs', 'OVER betting pools', 'Casino & Speed Markets', 'Circulating'], rows);
+  const swaps = (state.data.swap && state.data.swap.chains) || {};
+  const rows = Object.entries(sup.chains || {}).map(([chain, c]) => [chainName(chain), tokens(c.total), tokens(c.locked), tokens(c.dead), tokens(c.treasury), adminOn(chain) != null ? tokens(adminOn(chain)) : '—', op[chain] ? tokens(op[chain].idle + op[chain].onBets) : '—', games[chain] ? tokens(games[chain].over) : '—', ok(swaps[chain]) ? tokens(swaps[chain]) : '—', tokens(c.total - c.locked - c.dead)]);
+  table($('supply-table'), ['Chain', 'Contract supply', 'Locked in bridge', 'Burn addresses', 'Treasury wallets', 'Admin multisigs', 'OVER betting pools', 'Casino & Speed Markets', 'THALES swap', 'Circulating'], rows);
 
   // Largest holders outside the house: not the bridge, a burn address, a treasury wallet, one of
-  // Overtime's admin multisigs, one of its betting pools (every round, read onchain), or a casino
-  // game or Speed Markets contract.
+  // Overtime's admin multisigs, one of its betting pools (every round, read onchain), a casino
+  // game or Speed Markets contract, or a THALES swap contract.
   const cap = state.data.capital || {};
   const bettingPools = [...Object.values(cap.usdc || {}), ...Object.values(cap.over || {})].flatMap(v => (v && v.pools ? v.pools.map(p => p.address) : []));
   const admins = Object.values((state.data.admin && state.data.admin.chains) || {}).flatMap(o => Object.keys(o));
   const gameAddrs = Object.values(HOUSE.games).flatMap(g => Object.values(g));
   const skip = new Set([...DEAD, ...OVER.treasury, ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools), ...bettingPools, ...admins, ...gameAddrs].map(a => a.toLowerCase()));
+  const swapOn = chain => OVER.swapContracts[chain];
   const isWallet = h => !h.contract || /7702|DeleGator/i.test(h.name || '');
   const listed = [];
   for (const [chain, c] of Object.entries(sup.chains || {})) {
     for (const h of c.holders || []) {
-      if (!h.address || OVER.buybackContracts[chain] === h.address.toLowerCase() || skip.has(h.address) || (c.lockedBy || []).some(l => l.address === h.address)) continue;
+      // The buyback and swap contracts are skipped on their own chain only: the same address on
+      // another chain can be someone else's contract.
+      const address = h.address && h.address.toLowerCase();
+      if (!address || OVER.buybackContracts[chain] === address || swapOn(chain) === address || skip.has(h.address) || (c.lockedBy || []).some(l => l.address === h.address)) continue;
       listed.push({ ...h, chain });
     }
   }
@@ -676,7 +688,7 @@ function renderSupply() {
   const missing = missingRaw.map(([k]) => chainName(k));
   const paywalled = missingRaw.length > 0 && missingRaw.every(([, c]) => /\b402\b/.test(c.holdersError || ''));
   const list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-  $('holders-note').textContent = `The largest holders outside the house: not the bridge pool, a burn address, a buyback contract, a treasury wallet, an Overtime admin multisig, one of the house’s betting pools, or a casino or Speed Markets contract. ${covered.length ? `They come from the holder lists on ${list(covered)}.` : ''}`
+  $('holders-note').textContent = `The largest holders outside the house: not the bridge pool, a burn address, a buyback contract, a THALES swap contract, a treasury wallet, an Overtime admin multisig, one of the house’s betting pools, or a casino or Speed Markets contract. ${covered.length ? `They come from the holder lists on ${list(covered)}.` : ''}`
     + (combined ? ' An ordinary wallet shows its OVER on all four chains added up, Base included, read straight from each chain; contracts are listed per chain.' : '')
     + (missing.length ? ` ${list(missing)}’s own list ${missing.length === 1 ? 'isn’t' : 'aren’t'} included: ${paywalled
       ? `Blockscout only serves ${missing.length === 1 ? 'its' : 'their'} holder list${missing.length === 1 ? '' : 's'} on a paid plan, so a wallet holding OVER only there can be missing.`

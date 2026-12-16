@@ -239,6 +239,7 @@ export function makeWorld(over = {}) {
     if (to === lc(OVER.tokens[c])) {
       if (data === '0x18160ddd') return units(w.supply[c], 18);
       if (who === OVER.buybackContracts[c] && w.fail.has('buyback-inventory-' + c)) throw new Error('inventory balance unavailable');
+      if (who === OVER.swapContracts[c] && w.fail.has('swap')) throw new Error('swap contract balance unavailable');
       if (c === 'optimism' && who === OVER.buybackContracts.optimism && w.autoBuy) {
         let balance = BigInt(units((w.wallets[c] || {})[who] || 0, 18));
         for (let d = Math.floor(T0 / DAY) * DAY; d < Math.floor(w.now / DAY) * DAY; d += DAY) balance += BigInt(units(w.buyback(d) / 0.18, 18));

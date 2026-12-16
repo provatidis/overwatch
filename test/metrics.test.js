@@ -208,6 +208,73 @@ test('dated float evidence distinguishes daily and check windows and keeps uncla
   assert.doesNotMatch(houseEvidenceMarkdown(e), /sale/);
 });
 
+// From definition 5 the house's OVER counts the THALES swap contracts.
+function swapRow(date, change = {}) {
+  const row = houseRow(date, { def: 5, swapOver: 300_000, ...change });
+  row.houseOver += row.swapOver;
+  return row;
+}
+
+test('OVER in the THALES swap contracts is the house’s: a top-up is internal and only payouts are outflow', () => {
+  const swap = OVER.swapContracts.optimism, treasury = OVER.treasury[0];
+  const base = swapRow('2026-11-20');
+  const next = swapRow('2026-11-21', { treasuryOver: 14_700_000, swapOver: 580_000 });
+  const topUp = { ...transfer('internal', 300_000, 'optimism', 0), from: treasury, to: swap };
+  const paid = [{ ...transfer('external', 15_000, 'optimism', 1), from: swap, to: address(7) }, { ...transfer('external', 5_000, 'optimism', 2), from: swap, to: address(8) }];
+  next.houseTransfers.events = [topUp, ...paid];
+  const c = houseGrade(base, next);
+  assert.equal(c.state, 'good');
+  assert.equal(Math.round(c.value * 1e6), Math.round(-20_000 / 18_400_000 * 1e6));
+  assert.match(c.text, /Estimated net house outflow was 20\.0K OVER/);
+  assert.match(c.text, /treasury wallets \(−300K\)/);
+  assert.match(c.text, /and the THALES swap contracts \(\+280K\)\./);
+  assert.ok(c.sources.includes('swap'));
+  const e = houseStats(base, next).overEvidence;
+  assert.equal(e.movements.length, 1);
+  assert.match(e.movements[0].text, /^Internal transfer · 300,000 OVER · Optimism · treasury to THALES swap contract$/);
+  assert.equal(e.swaps.length, 2);
+  assert.match(e.swaps[0].text, /^THALES swap payout · 15,000 OVER · Optimism · to 0x0000…0007$/);
+  assert.equal(e.swapSummary, '2 THALES swap payouts totaling 20,000 OVER, 20 Nov 2026 to 21 Nov 2026.');
+  const markdown = houseEvidenceMarkdown(e);
+  assert.match(markdown, /2 THALES swap payouts totaling 20,000 OVER/);
+  assert.match(markdown, /<summary>THALES swap payout receipts<\/summary>/);
+  // The same address on another chain is somebody else's contract, not a swap contract.
+  const elsewhere = swapRow('2026-11-21');
+  elsewhere.houseTransfers.events = [{ ...transfer('external', 9_000, 'base', 3), from: swap, to: address(9) }];
+  const other = houseStats(base, elsewhere).overEvidence;
+  assert.equal(other.swaps.length, 0);
+  assert.match(other.movements[0].text, /untracked address/);
+  // A reading without the swap contracts' balance can't be graded.
+  assert.equal(houseGrade(base, swapRow('2026-11-21', { swapOver: null })).state, 'unknown');
+});
+
+test('readings from before the swap contracts were counted are never compared with later ones', () => {
+  const old = houseRow('2026-11-20', { float: 33_000_000 });
+  // The job restarts the transfer series when the house's address list changes.
+  const first = swapRow('2026-11-21', { float: 32_700_000 });
+  first.houseTransfers.startDate = '2026-11-21';
+  const restarted = houseStats(old, first);
+  const c = check(computeChecks(restarted), 'houseOver');
+  assert.equal(c.state, 'pending');
+  assert.equal(c.value, undefined);
+  assert.match(c.text, /^The list of addresses counted as the house changed on 21 Nov 2026, so the comparison starts again/);
+  assert.match(houseGrade(first).text, /^The first complete transfer reading is dated 21 Nov 2026\./);
+  // The 300K that became house OVER that day is a relabelling, not a change in float.
+  assert.deepEqual(restarted.overEvidence.float, []);
+  // Even without a restart the two definitions are kept apart.
+  const mixed = houseGrade(old, swapRow('2026-11-21'));
+  assert.equal(mixed.state, 'unknown');
+  assert.equal(mixed.value, undefined);
+  // From the second reading on, it grades as usual.
+  const second = swapRow('2026-11-22', { float: 32_690_000, swapOver: 290_000 });
+  second.houseTransfers.startDate = '2026-11-21';
+  second.houseTransfers.events = [{ ...transfer('external', 10_000), from: OVER.swapContracts.optimism, to: address(5) }];
+  const graded = houseStats(old, first, second);
+  assert.equal(check(computeChecks(graded), 'houseOver').state, 'good');
+  assert.equal(graded.overBase.t, Date.parse('2026-11-21') / 1000);
+  assert.match(graded.overEvidence.float[0], /since the previous reading and over this check, 21 Nov 2026 to 22 Nov 2026.*−10,000 OVER/);
+});
+
 // A day of the house's money, as the job writes it: coins in [treasury wallets, pools, casino].
 const money4 = (date, o = {}) => ({
   date, def: 4, walletStable: 2_000_000, bettingUsdc: 600_000, gamesUsdc: 100_000,

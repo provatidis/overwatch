@@ -58,7 +58,7 @@ for (const row of selected) {
     assert.equal(header.hash.toLowerCase(), block.hash, chain + ' block hash');
     assert.ok(Number(header.timestamp) <= saved.asOf, chain + ' block timestamp exceeds snapshot time');
   }
-  const {ownersByChain, internalByChain, inventoryRaw, ...balances} = await historicalHouseReading({blocks: saved.blocks, rpc});
+  const {ownersByChain, internalByChain, inventoryRaw, ...balances} = await historicalHouseReading({blocks: saved.blocks, rpc, def: row.def});
   for (const [key, amount] of Object.entries(balances)) assert.equal(amount, row[key], `${row.date} ${key}`);
   const observed = await houseTransferCheckpoint({
     blocks: saved.blocks, date: row.date, asOf: saved.asOf, previous,
