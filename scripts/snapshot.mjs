@@ -8,7 +8,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES, treasuryFor } from '../lib/config.js';
+import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES, BANK, treasuryFor, bankWallets } from '../lib/config.js';
 import { dailySeries, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, completeDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
 import { money, tokens, fmtDate, ok } from '../lib/format.js';
 import { browserHistory } from '../lib/browser-history.js';
@@ -383,8 +383,10 @@ function summarizeCapital(capital) {
 }
 
 // The rest of the house's money, in coins: the treasury wallets' stablecoins, ETH (native and
-// wrapped) and BTC on all four chains; the casino games' and Speed Markets' bankrolls (their OVER
-// too); and the sportsbook pools in ETH and BTC (every round, plus the house's share of open bets).
+// wrapped) and BTC on all four chains (bankWallets: the two treasury wallets everywhere, plus
+// treasury multisigs found later on their own chain); the casino games' and Speed Markets'
+// bankrolls (their OVER too); and the sportsbook pools in ETH and BTC (every round, plus the
+// house's share of open bets).
 // Every balance must load, or the whole reading fails and the last good one is kept.
 const ETH_BALANCE = '0x4d2301cc'; // Multicall3 getEthBalance(address)
 const ASSETS = ['stable', 'eth', 'btc'];
@@ -393,7 +395,7 @@ async function houseSnapshot() {
   const out = { wallets: { ...blank(), chains: {} }, games: { ...blank(), chains: {} }, pools: { eth: 0, btc: 0, chains: {} } };
   for (const [chain, tk] of Object.entries(HOUSE.tokens)) {
     const holders = [
-      ...OVER.treasury.map(a => ({ group: 'wallets', address: a.toLowerCase() })),
+      ...bankWallets(chain).map(a => ({ group: 'wallets', address: a.toLowerCase() })),
       ...Object.entries(HOUSE.games[chain] || {}).map(([name, a]) => ({ group: 'games', name, address: a.toLowerCase() }))
     ];
     const calls = [], refs = [];
@@ -431,6 +433,60 @@ async function houseSnapshot() {
   tidy(out.pools);
   for (const list of Object.values(out.pools.chains)) for (const p of list) for (const k of ['idle', 'defaultPool', 'onBets']) p[k] = r[p.asset](p[k]);
   return out;
+}
+
+// What one wallet holds of the bankroll's coins on one chain, at that chain's pinned block.
+async function walletMoney(chain, address) {
+  const calls = [{ to: MULTICALL3, data: ETH_BALANCE + addrWord(address) }], refs = [{ asset: 'eth', decimals: 18 }];
+  for (const asset of ASSETS) for (const [token, decimals] of Object.values(HOUSE.tokens[chain][asset] || {})) {
+    calls.push({ to: token, data: SEL.balanceOf + addrWord(address) }); refs.push({ asset, decimals });
+  }
+  const vals = await readMany(chain, calls);
+  if (vals.some(v => v == null)) throw new Error(`a balance on ${CHAIN_NAMES[chain] || chain} didn’t load`);
+  const out = { stable: 0, eth: 0, btc: 0 };
+  vals.forEach((v, i) => { out[refs[i].asset] += Number(v / 10n ** BigInt(refs[i].decimals - 6)) / 1e6; });
+  return out;
+}
+
+// When a wallet joins the bankroll list (BANK goes up), earlier readings are brought onto the
+// new list: the wallet is read at each earlier row's own pinned block, after checking that
+// block's hash, and added to that row's treasury figures. A row is changed only when every
+// wallet it lacks was read; one that can't be read keeps its old list, and the comparison
+// leaves it out (readingsFromHistory) until a later run fills it in. Today's own row is
+// skipped: this run replaces it with a live reading. Must run while nothing else is reading,
+// since it moves the pinned blocks. Returns what it added, for the fill log.
+const FILL_BUDGET = 90_000;   // ms one run may spend here; rows it doesn't reach wait for the next run
+async function fillBankroll(history, today) {
+  const added = [], failed = [];
+  const saved = ctx.blocks, started = Date.now();
+  try {
+    for (const row of history) {
+      const from = row.bank || 1;
+      if (!(row.def >= 4) || row.date === today || from >= BANK || !ok(row.walletStable) || !Array.isArray(row.eth) || !Array.isArray(row.btc)) continue;
+      if (Date.now() - started > FILL_BUDGET) { failed.push(`${row.date} (left for the next run)`); continue; }
+      const wallets = OVER.treasuryLater.filter(w => w.bank > from && w.bank <= BANK);
+      const blocks = row.houseTransfers?.blocks;
+      try {
+        const sum = { stable: 0, eth: 0, btc: 0 }, entries = [];
+        for (const w of wallets) {
+          const block = blocks?.[w.chain];
+          if (!Number.isSafeInteger(block?.number) || !block.hash) throw new Error('no pinned block');
+          ctx.blocks = { [w.chain]: block };
+          const header = await readHeader(w.chain, blockTag(w.chain));
+          if (header.number !== block.number || header.hash !== block.hash) throw new Error(`${w.chain} block ${block.number} doesn’t match its saved hash`);
+          const m = await walletMoney(w.chain, w.address);
+          for (const k of Object.keys(sum)) sum[k] += m[k];
+          entries.push({ date: row.date, bank: w.bank, chain: w.chain, address: w.address, block: block.number, stable: +m.stable.toFixed(2), eth: +m.eth.toFixed(6), btc: +m.btc.toFixed(8) });
+        }
+        row.walletStable = Math.round(row.walletStable + sum.stable);
+        row.eth = [+(row.eth[0] + sum.eth).toFixed(3), row.eth[1], row.eth[2]];
+        row.btc = [+(row.btc[0] + sum.btc).toFixed(4), row.btc[1], row.btc[2]];
+        row.bank = BANK;
+        added.push(...entries);
+      } catch (e) { failed.push(`${row.date} (${e.message})`); }
+    }
+  } finally { ctx.blocks = saved; }
+  return { added, failed };
 }
 
 // ETH and BTC in dollars, to put the house's coins on the same scale as its stablecoins.
@@ -870,6 +926,13 @@ async function main(now, OUT) {
   const prev = await readJSON(path.join(OUT, 'latest.json'));
   const history = (await readJSON(path.join(OUT, 'history.json'))) || [];
 
+  // Earlier bankroll readings first, while nothing else is reading. Normally there is nothing to do.
+  const fill = await step('earlier bankroll readings', () => fillBankroll(history, new Date(now * 1000).toISOString().slice(0, 10)));
+  if (fill?.failed.length) {
+    ctx.errors.push(`earlier bankroll readings: ${fill.failed.length} not filled in yet, first ${fill.failed[0]}`);
+    ctx.logError('[earlier bankroll readings]', fill.failed.join('; '));
+  }
+
   ctx.blocks = await step('finalized block boundaries', () => finalizedBlocks(now));
   const series = (name, url, prevRows) => step(name, async () =>
     checkSeries(name, dailySeries(await getJSON(url)).map(p => [p.t, Math.round(p.v)]), prevRows, now));
@@ -973,6 +1036,7 @@ async function main(now, OUT) {
     // treasury's stablecoins read onchain (Base included); 5: house OVER counts the THALES swap
     // contracts; 6: and the Arbitrum treasury Safe.
     def: DEF,
+    bank: BANK,   // the bankroll's wallet list this row was read with; see BANK in lib/config.js
     poolUsdc: fresh('pools') ? pools.total : null,
     bettingUsdc: fresh('betting') ? betting.usdc.total : null,
     bettingOver: fresh('betting') ? betting.over.total : null,
@@ -1059,6 +1123,11 @@ async function main(now, OUT) {
   await writeFile(path.join(OUT, 'latest.json'), JSON.stringify(next));
   await writeFile(path.join(OUT, 'history.json'), JSON.stringify(history, null, 1));
   await writeFile(path.join(OUT, 'browser-history.json'), JSON.stringify(browserHistory(history)));
+  if (fill?.added.length) {
+    // What was added to earlier readings, and the block each figure was read at.
+    const file = path.join(OUT, 'bankroll-fill.json');
+    await writeFile(file, JSON.stringify([...((await readJSON(file)) || []), ...fill.added], null, 1));
+  }
   if (treJ) {
     const last = Object.fromEntries(Object.entries(treJ.chainTvls || {}).map(([k, v]) => [k, {
       tvl: Array.isArray(v.tvl) && v.tvl.length ? v.tvl[v.tvl.length - 1] : null,
@@ -1075,6 +1144,10 @@ async function main(now, OUT) {
   if (swap) ctx.log(`THALES swap contracts${fresh('swap') ? '' : ' (carried over)'}: ${tokens(swap.total)} OVER (${Object.entries(swap.chains).map(([c, v]) => `${c} ${tokens(v)}`).join(', ')})`);
   if (overPools) ctx.log(`OVER pools${fresh('overPools') ? '' : ' (carried over)'}: ${tokens(overPools.total)} OVER (${Object.entries(overPools.chains).map(([c, v]) => `${c} ${tokens(v.over)} in round ${v.round}`).join(', ')})`);
   if (betting) ctx.log(`Betting money${fresh('betting') ? '' : ' (carried over)'}: ${money(betting.usdc.idle)} USDC in pools (${money(betting.usdc.defaultPools)} default) + ${money(betting.usdc.onBets)} house share of ${betting.usdc.openBets} open bets; ${tokens(betting.over.idle)} OVER in pools + ${tokens(betting.over.onBets)} on bets`);
+  if (fill?.added.length) {
+    const sum = k => fill.added.reduce((a, e) => a + e[k], 0), rows = new Set(fill.added.map(e => e.date)).size;
+    ctx.log(`Earlier bankroll readings: ${rows} brought onto wallet list ${BANK} (${fill.added[0].date} to ${fill.added.at(-1).date}), adding on average ${money(sum('stable') / rows)} in stablecoins, ${(sum('eth') / rows).toFixed(3)} ETH and ${(sum('btc') / rows).toFixed(4)} BTC a reading`);
+  }
   if (house) ctx.log(`House money${fresh('house') ? '' : ' (carried over)'}: treasury wallets ${money(house.wallets.stable)} stablecoins, ${house.wallets.eth.toFixed(2)} ETH, ${house.wallets.btc.toFixed(4)} BTC; ETH/BTC pools ${house.pools.eth.toFixed(2)} ETH, ${house.pools.btc.toFixed(4)} BTC (${Object.entries(house.pools.chains).map(([c, l]) => l.map(p => `${c} ${p.token} ${p.idle.toFixed(3)} in pools + ${p.onBets.toFixed(3)} on ${p.openBets}/${p.bets} bets`).join(', ')).join('; ')}); casino + Speed Markets ${money(house.games.stable)} stablecoins, ${house.games.eth.toFixed(2)} ETH, ${house.games.btc.toFixed(4)} BTC, ${tokens(house.games.over)} OVER${majors ? `; ETH ${money(majors.eth)}, BTC ${money(majors.btc)}` : ''}`);
   if (pools) ctx.log(`Betting pools${fresh('pools') ? '' : ' (carried over)'}: ${money(pools.total)} idle USDC (${Object.entries(pools.chains).map(([c, v]) => `${c} ${money(v.usdc)} in round ${v.round}`).join(', ')})`);
   if (flows.ready) ctx.log(`Money in/out over ${flows.days} days: result ${money(flows.result)}, buybacks ${money(flows.buys)}, house money ${money(flows.change)}, other ${money(flows.other)}`);

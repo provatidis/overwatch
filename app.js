@@ -673,6 +673,10 @@ function renderSupply() {
   const top = rowsIn.slice(0, 8);
   const wrap = $('holders-table');
   const label = holderLabeler();
+  // Ordinary wallets that also sign for Overtime's multisigs (read onchain by the job).
+  const signers = signerSet();
+  const isSigner = h => signers.has(h.address) && (h.wallet || isWallet(h));
+  const signerOver = rowsIn.filter(isSigner).reduce((a, h) => a + h.tokens, 0);
   if (top.length) {
     table(wrap, ['Holder', 'What it is', combined ? 'Chains' : 'Chain', 'OVER', 'Share of circulating'], top.map(h => [
       { href: (EXPLORERS[h.chains[0]] || '') + h.address, text: `${h.address.slice(0, 6)}…${h.address.slice(-4)}` },
@@ -693,8 +697,12 @@ function renderSupply() {
     + (missing.length ? ` ${list(missing)}’s own list ${missing.length === 1 ? 'isn’t' : 'aren’t'} included: ${paywalled
       ? `Blockscout only serves ${missing.length === 1 ? 'its' : 'their'} holder list${missing.length === 1 ? '' : 's'} on a paid plan, so a wallet holding OVER only there can be missing.`
       : `the block explorer didn’t return ${missing.length === 1 ? 'its' : 'their'} holder list${missing.length === 1 ? '' : 's'} today.`}` : '')
+    + (signerOver > 0 ? ` Wallets that also sign for Overtime’s treasury or admin multisigs hold ${tokens(signerOver)} OVER in these lists${ok(sup.float) && sup.float > 0 ? `, ${pct(signerOver / sup.float)} of the estimated free float` : ''}${top.some(isSigner) ? '; the table marks them' : ''}. They are ordinary wallets, not the multisigs themselves, so their OVER counts as free float here.` : '')
     + ' “Wallet” means an ordinary account; who controls it isn’t public.';
 }
+
+// The people who sign for Overtime's treasury and admin multisigs, as the job read them onchain.
+const signerSet = () => new Set(((state.data && state.data.control && state.data.control.signers) || []).map(a => String(a).toLowerCase()));
 
 // Plain names for holders: Overtime's admin multisig (read onchain as the owner of the betting
 // pools' upgrade key), DEX pools (from the liquidity list), then what the block explorer reports.
@@ -703,9 +711,11 @@ function holderLabeler() {
   const admins = new Set(((state.data && state.data.contracts) || []).filter(c => c.adminOwner).map(c => key(c.chain, c.adminOwner)));
   const dex = new Set(((state.data && state.data.liquidity && state.data.liquidity.pools) || [])
     .map(p => { const m = /\/(0x[0-9a-fA-F]{40})$/.exec(p.url || ''); return m ? key(p.chain, m[1]) : null; }).filter(Boolean));
+  const signers = signerSet();
   return h => {
     const n = h.name || '';
     if (admins.has(key(h.chain, h.address))) return 'Overtime admin multisig (holds the betting pools’ upgrade key)';
+    if (signers.has(String(h.address).toLowerCase()) && (!h.contract || /7702|DeleGator/i.test(n))) return 'Wallet that signs for Overtime’s multisigs';
     if (dex.has(key(h.chain, h.address)) || /UniswapV[23](Pool|Pair)|CLPool|^Pool$|Pair$/.test(n)) return 'DEX pool';
     if (/PoolManager/.test(n)) return 'Uniswap v4 pools';
     if (/GnosisSafe|^Safe/.test(n)) return 'Safe multisig';

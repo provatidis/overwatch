@@ -77,6 +77,7 @@ export function makeWorld(over = {}) {
       ethereum: { [SAFE]: { signers: SIGNERS.slice(0, 3), threshold: 2 } },
       ...Object.fromEntries(['optimism', 'arbitrum', 'base'].map(c => [c, { '0xef2b0a2ffcdcd3b53d81800d19a543136f26a6b8': { signers: [SIGNERS[0], SIGNERS[1], SIGNERS[3]], threshold: 2 } }]))
     },
+    balAt: null,                     // (chain, holder, block) => balances at an earlier block, or null for today's
     owned: {},                       // { chain: { contract: owner } }
     upgradeKeys: {},                 // { chain: { proxy: admin } }
     fail: new Set(),                 // e.g. 'buybacks', 'revenue-empty', 'revenue-stale', 'gov-empty', 'pool-usdc', 'bridge'
@@ -199,6 +200,8 @@ export function makeWorld(over = {}) {
   }
 
   // Answers one call; returns a 32-byte hex result, or throws to stand for a revert.
+  let at = 'latest';                 // the block the call being answered asked for
+  const houseBalOf = (c, who) => (w.balAt && w.balAt(c, who, at === 'latest' ? null : Number(at))) || (w.houseBal[c] || {})[who] || {};
   function answer(c, to, data) {
     to = lc(to);
     const safe = (w.safes[c] || {})[to];
@@ -234,7 +237,7 @@ export function makeWorld(over = {}) {
     }
     const who = '0x' + data.slice(-40);
     const held = kind => { const list = kind === 'eth' || kind === 'btc' ? w.otherBets : w.openBets; const i = list.findIndex((_, k) => ticket(kind, c, ROUND, k) === who); return i >= 0 ? list[i].held : null; };
-    if (to === MULTICALL3 && data.startsWith('0x4d2301cc')) return units(((w.houseBal[c] || {})[who] || {}).ETH || 0, 18);
+    if (to === MULTICALL3 && data.startsWith('0x4d2301cc')) return units(houseBalOf(c, who).ETH || 0, 18);
     const game = c !== 'ethereum' && who === GAME(c);
     if (game && w.fail.has('game')) throw new Error('execution reverted');
     if (OVER.bettingPools[c] && to === lc(OVER.bettingPools[c].usdc)) {
@@ -251,7 +254,7 @@ export function makeWorld(over = {}) {
         if (held(p.asset) != null) return units(held(p.asset), tk.decimals);
       }
       if (game) return units(w.gameBal[tk.sym] || 0, tk.decimals);
-      return units(((w.houseBal[c] || {})[who] || {})[tk.sym] || 0, tk.decimals);
+      return units(houseBalOf(c, who)[tk.sym] || 0, tk.decimals);
     }
     if (to === lc(OVER.tokens[c])) {
       if (data === '0x18160ddd') return units(w.supply[c], 18);
@@ -289,6 +292,8 @@ export function makeWorld(over = {}) {
       return rpc(key ? '0x' + key.slice(2).padStart(64, '0') : word(0));
     }
     const { to, data } = req.params[0];
+    at = req.params[1] || 'latest';
+    if (w.fail.has('archive') && at !== 'latest' && Number(at) < height(w.now)) return fail('missing trie node');
     if (lc(to) === MULTICALL3) {
       return rpc(encodeAggregate3Results(decodeAggregate3Calls(data).map(call => {
         try { return { success: true, data: answer(c, call.to, call.data) }; } catch { return { success: false, data: '0x' }; }
@@ -315,4 +320,4 @@ export async function runDay(w, outDir, dayOffset = 0) {
 }
 
 export const tempDir = () => mkdtemp(path.join(tmpdir(), 'overwatch-'));
-export const ADDR = { SAFE, TRE, SIGNERS };
+export const ADDR = { SAFE, TRE, SIGNERS, ARB_SAFE: OVER.treasuryLater[0].address };

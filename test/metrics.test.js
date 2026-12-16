@@ -326,6 +326,22 @@ test('bankroll stays like for like: treasury only until 30 days of full readings
   assert.match(fc.short, /^Bankroll/);
 });
 
+test('a wallet added to the bankroll is never compared with readings that lacked it', () => {
+  const treasury = series(day(2026, 9, 1), day(2026, 11, 23), 2_000_000).map(p => ({ t: p.t, stable: p.v }));
+  // Today's reading counts a wallet with $50,000 that the reading a month back was taken without.
+  const mixed = readingsFromHistory([money4('2026-10-23'), money4('2026-11-23', { bank: 2, walletStable: 2_050_000 })]);
+  assert.deepEqual(mixed.map(r => r.t), [day(2026, 11, 23)]);
+  assert.equal(computeStats({ treasury, readings: mixed }).bankrollMode, 'treasury');   // not a 1.3% gain
+  // Once the earlier reading is on the same list, they compare, and nothing changed.
+  const filled = readingsFromHistory([money4('2026-10-23', { bank: 2, walletStable: 2_050_000 }), money4('2026-11-23', { bank: 2, walletStable: 2_050_000 })]);
+  const s = computeStats({ treasury, readings: filled });
+  assert.equal(s.bankrollMode, 'full');
+  assert.equal(s.change30, 0);
+  // The list is the latest usable reading's: a newer row whose house reading failed doesn't decide it.
+  const failed = readingsFromHistory([money4('2026-11-22'), money4('2026-11-23'), { date: '2026-11-24', def: 4, bank: 2, walletStable: null }]);
+  assert.equal(failed.length, 2);
+});
+
 test('bankroll counts ETH and BTC at one price: a price move is not a loss, losing coins is', () => {
   const treasury = series(day(2026, 9, 1), day(2026, 11, 23), 2_000_000).map(p => ({ t: p.t, stable: p.v }));
   const crash = readingsFromHistory([money4('2026-10-23', { ethPrice: 4000, btcPrice: 100_000 }), money4('2026-11-23', { ethPrice: 1500, btcPrice: 50_000 })]);

@@ -5,6 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { browserHistory } from '../lib/browser-history.js';
 import { OVER } from '../lib/config.js';
+import { readingsFromHistory } from '../lib/metrics.js';
 import { makeWorld, runDay, tempDir, DAY, T0, ADDR } from './fake-world.js';
 
 const latest = async dir => JSON.parse(await readFile(path.join(dir, 'latest.json'), 'utf8'));
@@ -576,3 +577,103 @@ test('OVER sent to an address Overtime controls is labelled, and still counted u
   assert.deepEqual(again.next.control, r.next.control);          // carried over
   assert.equal(check(again, 'houseOver').value, c.value);
 });
+
+// Rows as the job wrote them before the Arbitrum treasury Safe joined the bankroll's wallet list.
+async function onOldList(dir) {
+  const file = path.join(dir, 'history.json');
+  const rows = JSON.parse(await readFile(file, 'utf8'));
+  for (const row of rows) delete row.bank;
+  await writeFile(file, JSON.stringify(rows));
+  return rows;
+}
+
+test('a wallet added to the bankroll is read at each earlier row’s own block and added to that row', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  await runDay(w, dir, 0);
+  await runDay(w, dir, 1);
+  const before = await onOldList(dir);
+  assert.deepEqual(before.map(r => [r.walletStable, r.eth[0], r.btc[0]]), [[2_300_000, 262, 0.3], [2_300_000, 262, 0.3]]);
+  // The Safe holds $50,000 and 42 ETH today; at the first row's block it held $40,000.
+  const block0 = before[0].houseTransfers.blocks.arbitrum.number, block1 = before[1].houseTransfers.blocks.arbitrum.number;
+  w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000, ETH: 10, WETH: 32 };
+  w.balAt = (c, who, block) => (c === 'arbitrum' && who === ADDR.ARB_SAFE && block === block0 ? { USDC: 40_000, ETH: 10, WETH: 32 } : null);
+
+  const r = await runDay(w, dir, 2);
+  assert.deepEqual(r.next.errors, []);
+  assert.deepEqual(r.history.map(h => [h.date, h.bank, h.walletStable, h.eth[0], h.btc[0]]), [
+    ['2026-11-20', 2, 2_340_000, 304, 0.3],
+    ['2026-11-21', 2, 2_350_000, 304, 0.3],
+    ['2026-11-22', 2, 2_350_000, 304, 0.3]     // today's reading counts the Safe live
+  ]);
+  assert.equal(r.next.house.wallets.chains.arbitrum.stable, 270_000);
+  // Nothing else in the earlier rows moved, and the readings line up: no gain that never happened.
+  for (const [i, row] of before.entries()) {
+    const { walletStable, eth, btc, bank, ...rest } = r.history[i];
+    const { walletStable: s0, eth: e0, btc: b0, ...old } = row;
+    assert.deepEqual(rest, old);
+    assert.deepEqual([eth[1], eth[2], btc[1], btc[2]], [e0[1], e0[2], b0[1], b0[2]]);
+  }
+  // The log says what was added and at which block; the page's history carries the new figures.
+  const log = JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8'));
+  assert.deepEqual(log, [
+    { date: '2026-11-20', bank: 2, chain: 'arbitrum', address: ADDR.ARB_SAFE, block: block0, stable: 40_000, eth: 42, btc: 0 },
+    { date: '2026-11-21', bank: 2, chain: 'arbitrum', address: ADDR.ARB_SAFE, block: block1, stable: 50_000, eth: 42, btc: 0 }
+  ]);
+  const published = JSON.parse(await readFile(path.join(dir, 'browser-history.json'), 'utf8'));
+  assert.deepEqual(published.map(h => [h.bank, h.walletStable]), [[2, 2_340_000], [2, 2_350_000], [2, 2_350_000]]);
+
+  // A second run has nothing left to do and doesn't touch the log.
+  const again = await runDay(w, dir, 2);
+  assert.deepEqual(again.history.map(h => h.walletStable), [2_340_000, 2_350_000, 2_350_000]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8')), log);
+});
+
+test('an earlier reading that can’t be read stays out of the bankroll comparison until it is filled in', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  await runDay(w, dir, 0);
+  await runDay(w, dir, 1);
+  await onOldList(dir);
+  w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000 };
+  w.fail.add('archive');                                       // no provider serves the earlier blocks
+  const r = await runDay(w, dir, 2);
+  assert.ok(r.next.errors.some(e => /^earlier bankroll readings: 2 not filled in yet, first 2026-11-20 \(/.test(e)), r.next.errors.join(' | '));
+  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[undefined, 2_300_000], [undefined, 2_300_000], [2, 2_350_000]]);
+  // Only today's reading is on the new list, so nothing is compared with the older ones.
+  assert.deepEqual(readingsFromHistory(r.history).map(x => x.t), [T0 - T0 % DAY + 2 * DAY]);
+  assert.deepEqual(r.flows, { ready: false, days: 0, since: T0 - T0 % DAY + 2 * DAY });
+  assert.ok(r.next.sources.house.ok);                          // today's own reading is unaffected
+
+  // A row whose saved block hash doesn't match the chain is left alone too.
+  w.fail.delete('archive');
+  const file = path.join(dir, 'history.json');
+  const rows = JSON.parse(await readFile(file, 'utf8'));
+  rows[0].houseTransfers.blocks.arbitrum.hash = '0x' + 'ab'.repeat(32);
+  await writeFile(file, JSON.stringify(rows));
+  const next = await runDay(w, dir, 2);
+  assert.ok(next.next.errors.some(e => /1 not filled in yet, first 2026-11-20 \(arbitrum block \d+ doesn’t match its saved hash\)/.test(e)), next.next.errors.join(' | '));
+  assert.deepEqual(next.history.map(h => [h.bank, h.walletStable]), [[undefined, 2_300_000], [2, 2_350_000], [2, 2_350_000]]);
+  assert.equal(readingsFromHistory(next.history).length, 2);
+
+  // Once the block can be read again, the row joins the others.
+  const fixed = JSON.parse(await readFile(file, 'utf8'));
+  fixed[0].houseTransfers.blocks.arbitrum.hash = r.history[0].houseTransfers.blocks.arbitrum.hash;
+  await writeFile(file, JSON.stringify(fixed));
+  const last = await runDay(w, dir, 2);
+  assert.deepEqual(last.next.errors, []);
+  assert.deepEqual(last.history.map(h => [h.bank, h.walletStable]), [[2, 2_350_000], [2, 2_350_000], [2, 2_350_000]]);
+  assert.equal(readingsFromHistory(last.history).length, 3);
+});
+
+test('today’s own row is not filled in: the run replaces it with a live reading', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  await runDay(w, dir, 0);
+  await runDay(w, dir, 1);
+  await onOldList(dir);
+  w.houseBal.arbitrum[ADDR.ARB_SAFE] = { USDC: 50_000 };
+  const r = await runDay(w, dir, 1);                           // a second run on the same date
+  assert.deepEqual(r.next.errors, []);
+  assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[2, 2_350_000], [2, 2_350_000]]);
+  const log = JSON.parse(await readFile(path.join(dir, 'bankroll-fill.json'), 'utf8'));
+  assert.deepEqual(log.map(e => e.date), ['2026-11-20']);
+});
+
