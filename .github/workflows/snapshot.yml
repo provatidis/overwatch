@@ -2,11 +2,10 @@ name: Daily snapshot
 
 on:
   schedule:
-    # Twice a day, twelve hours apart. GitHub starts scheduled runs hours late, and with one run
-    # a day a late start sometimes slipped past midnight UTC and left that date with no reading.
-    # A second run on the same date replaces that date's row, and alerts only fire on a change.
-    - cron: '17 4 * * *'   # 04:17 UTC
-    - cron: '17 16 * * *'  # 16:17 UTC
+    # GitHub starts scheduled runs hours late and can drop one, so this asks for a start every two
+    # hours. The first start after 03:30 UTC takes the day's reading. The others stop at the first
+    # job, unless a source failed in that reading or the page did not build. See lib/schedule.js.
+    - cron: '41 1,3,5,7,9,11,13,15,17,19,21,23 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,19 +16,50 @@ on:
       - '.github/workflows/snapshot.yml'
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 concurrency:
   group: snapshot
   cancel-in-progress: false
 
 jobs:
-  snapshot:
+  due:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.due.outputs.run }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Read the newest snapshot. An earlier run may have committed one while this run waited.
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Decide whether this start takes a reading
+        id: due
+        run: node scripts/due.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  snapshot:
+    needs: due
+    if: needs.due.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Start from the snapshot the first job read.
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
