@@ -6,7 +6,7 @@ A live tracker for [Overtime](https://www.overtime.io/) ($OVER): the house's mon
 
 ## How it works
 
-A GitHub Action (`.github/workflows/snapshot.yml`) runs `scripts/snapshot.mjs` twice a day, at 04:17 and 16:17 UTC, and whenever the script or `lib/` changes. GitHub starts scheduled runs hours late, and with a single daily run a late start sometimes slipped past midnight UTC and left a date without a reading. Each run replaces its date's row in the history, so there is still one reading per day. It collects:
+A GitHub Action (`.github/workflows/snapshot.yml`) runs `scripts/snapshot.mjs` once a day, and whenever the script or `lib/` changes. GitHub starts scheduled runs hours late and can drop one, and a late start has slipped past midnight UTC and left a date without a reading. So the workflow asks for a start every two hours, and its first job (`scripts/due.mjs`, rules in `lib/schedule.js`) decides what each start does. The first start after 03:30 UTC takes the day's reading; the wait gives DefiLlama time to finish the figures for the day that closed. Later starts stop at that first job, unless a source failed in the reading or GitHub's build of the page from the newest commit failed, and then they take the reading again. A push or a manual start always takes one, and so does a start whose first job fails before it can decide. Each run replaces its date's row in the history, so there is still one reading per day. It collects:
 
 - **House result, buybacks and treasury** from DefiLlama's public API.
 - **Betting money** straight from the sportsbook's USDC and OVER pools on Optimism, Arbitrum and Base: every round's pool (current, later and the default pool that takes futures and parlays spanning rounds) plus the house's share of open bets (what each bet holds minus the bettor's stake). Every listed bet is read, in batches through Multicall3. The bankroll, the money reconciliation and the house's OVER all use this figure; history rows from before 21 Nov 2026 counted only the current round's pool and are left out of comparisons.
@@ -73,7 +73,7 @@ When a thesis check gets worse (Healthy → Watch → Alert), the job opens an i
 npm test
 ```
 
-Node's built-in test runner, no dependencies. `test/metrics.test.js` covers the checks, buyback cover's history and the money reconciliation. `test/snapshot.test.js` runs the real snapshot job day by day against a fake world (`test/fake-world.js`) and stages every failure found so far: empty, short or stale replies, a down feed, a bridge mismatch, a failed pool read, a failed read of the casino or a price feed, an empty proposal list, buyback cuts and raises, OVER leaving the house and alerts closing themselves. Tests run on every push, and the daily job runs them first, so a broken change never publishes data.
+Node's built-in test runner, no dependencies. `test/metrics.test.js` covers the checks, buyback cover's history and the money reconciliation. `test/snapshot.test.js` runs the real snapshot job day by day against a fake world (`test/fake-world.js`) and stages every failure found so far: empty, short or stale replies, a down feed, a bridge mismatch, a failed pool read, a failed read of the casino or a price feed, an empty proposal list, buyback cuts and raises, OVER leaving the house and alerts closing themselves. `test/schedule.test.js` covers which scheduled starts take a reading. Tests run on every push, and the daily job runs them first, so a broken change never publishes data.
 
 ## Local preview
 
