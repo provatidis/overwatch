@@ -49,7 +49,10 @@ jobs:
 
   snapshot:
     needs: due
-    if: needs.due.outputs.run == 'true'
+    # Takes the reading unless the first job said no. If that job itself fails (checkout, Node
+    # setup, its time limit), a reading is still taken: an extra one replaces the day's row, a
+    # missed one can leave the date without a reading for good.
+    if: ${{ !cancelled() && needs.due.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

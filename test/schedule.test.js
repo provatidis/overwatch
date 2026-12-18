@@ -159,7 +159,9 @@ test('the workflow asks for a start at least every two hours and reads only when
   const hours = cron[2].split(',').map(Number);
   hours.forEach((hour, i) => assert.ok((hours[(i + 1) % hours.length] - hour + 24) % 24 <= 2, 'gap after ' + hour + ':00'));
   assert.notEqual(Number(cron[1]), 0, 'the top of the hour is the busiest time on GitHub');
-  assert.match(workflow, /\n  snapshot:\n    needs: due\n    if: needs\.due\.outputs\.run == 'true'\n/);
+  // The reading is skipped only when the first job said no, so that job failing can't cost the date.
+  assert.match(workflow, /\n  snapshot:\n    needs: due\n(?:    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.due\.outputs\.run != 'false' \}\}\n/);
+  assert.doesNotMatch(workflow, /outputs\.run == 'true'/);
   assert.match(workflow, /run: node scripts\/due\.mjs/);
   assert.match(workflow, /\n  due:\n(?:    .*\n)*?      actions: read\n/, 'the first job may read the page builds');
   // Both jobs work from the newest commit on the branch, not the one that was newest at the start.
