@@ -6329,29 +6329,29 @@
  },
  {
   "date": "2026-12-18",
-  "price": 0.157025,
-  "mcap": 8272893.999484966,
-  "treasuryStable": 2574625,
+  "price": 0.156827,
+  "mcap": 8262540.0813365765,
+  "treasuryStable": 2574759,
   "def": 6,
   "bank": 3,
-  "poolUsdc": 431896,
-  "bettingUsdc": 760083,
-  "bettingOver": 1367929,
+  "poolUsdc": 421473,
+  "bettingUsdc": 764479,
+  "bettingOver": 1366751,
   "circulating": 52683062,
   "burned": 16736938,
-  "buybackInventory": 156756,
-  "float": 32615893,
+  "buybackInventory": 158000,
+  "float": 32615827,
   "treasuryOver": 15312235,
-  "poolOver": 645465,
+  "poolOver": 642645,
   "adminOver": 2120723,
-  "houseOver": 19910413,
+  "houseOver": 19909235,
   "swapOver": 699558,
-  "walletStable": 2901690,
-  "gamesUsdc": 112843,
+  "walletStable": 2901820,
+  "gamesUsdc": 114633,
   "gamesOver": 409968,
   "eth": [
    327.911,
-   223.516,
+   222.801,
    29.088
   ],
   "btc": [
@@ -6359,10 +6359,10 @@
    2.0382,
    0.0324
   ],
-  "ethPrice": 1423.48,
-  "btcPrice": 44227,
-  "liquidityUsd": 580878,
-  "volume24h": 7034,
+  "ethPrice": 1429.42,
+  "btcPrice": 44028,
+  "liquidityUsd": 579627,
+  "volume24h": 7674,
   "checks": {
    "bankroll": "good",
    "trend": "pending",
@@ -6373,28 +6373,28 @@
   "houseTransfers": {
    "blocks": {
     "ethereum": {
-     "number": 26656585,
-     "hash": "0xbf474f826f73f50173f4dffafa40b6da4fbf4f1a3199c6495f0ae411a15e8ee3",
-     "timestamp": 1797589079
+     "number": 26657416,
+     "hash": "0xaac5d5bffb6ebc11d25643df6764f4a041dc4f982eea29fa62f4bbace615e8b2",
+     "timestamp": 1797599063
     },
     "optimism": {
-     "number": 160995044,
-     "hash": "0xd2b93359d17b3dcbe0c68a851d289ec600c5c727549bdf37c31e15e5d1d9f334",
-     "timestamp": 1797588865
+     "number": 161000134,
+     "hash": "0xda86fe17df7fc56abd15b468e86149929a8cc1c1b8b629fc3a91a7cc056c69a6",
+     "timestamp": 1797599045
     },
     "arbitrum": {
-     "number": 534436751,
-     "hash": "0x8a89973bdcdcdfb52c062c499bcc53cc817c08703d50c580a8342567d5e5c2b3",
-     "timestamp": 1797588976
+     "number": 534473130,
+     "hash": "0xcacf53a0349ee9c049ea3e0d4efa31bee8df12bf2fb797c492d27866ff3bf9fe",
+     "timestamp": 1797598958
     },
     "base": {
-     "number": 71993334,
-     "hash": "0x0f3a170dd722d0235ca97dc140d48793209b29789d3fcef4b2a3710f20ab8387",
-     "timestamp": 1797589042
+     "number": 72041265,
+     "hash": "0xb037593cc5b03db2e5b1b2cf23b8b72af70f2b02bd05c309020bced42f0d722f",
+     "timestamp": 1797598628
     }
    },
    "startDate": "2026-12-16",
-   "asOf": 1797590012,
+   "asOf": 1797599917,
    "ownersByChain": {
     "ethereum": [
      "0x1777c6d588fd931751762836811529c0073d6376",
@@ -6491,10 +6491,10 @@
     ]
    },
    "inventoryRaw": {
-    "optimism": "156756087159896102189423",
+    "optimism": "158000195547886164565854",
     "base": "0"
    },
-   "boughtRaw": "21362591932253176684454",
+   "boughtRaw": "22606700320243239060885",
    "burnedRaw": "0",
    "events": [
     {
@@ -6565,6 +6565,16 @@
      "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
      "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
      "amount": "1245417348064962163498",
+     "kind": "purchase"
+    },
+    {
+     "chain": "optimism",
+     "block": 160996971,
+     "txHash": "0x1af05ba702f4fa22d9fbd9e248ced77adfc574a3be4125a574068348678fb55e",
+     "logIndex": 39,
+     "from": "0x3f60fca6c50ae3bcd95ae150b4c57f0ba5c3f2ad",
+     "to": "0x679c0174f6c288c4bcd5c95c9ec99d50357c59e7",
+     "amount": "1244108387990062376431",
      "kind": "purchase"
     },
     {
