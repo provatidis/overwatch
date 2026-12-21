@@ -582,29 +582,51 @@ function renderRounds(result) {
     el('p', 'sub', 'No verified weekly comparison is available.', panel);
     return;
   }
-  const { rows, counted, short, missing, observedAt, disagreements } = result;
+  const { rows, counted, short, missing, observedAt, disagreements, receiptDifferences } = result;
   const r = rows[0];
   const summary = el('p', 'round-summary', null, panel);
-  if (counted) {
+  if (result.onchainCount) {
+    el('strong', null, `${result.onchainShort} of ${result.onchainCount}`, summary);
+    summary.append(' rounds fell short of covering buys by the two tracked contracts. ');
+  } else if (counted) {
     el('strong', null, `${short} of ${counted}`, summary);
-    summary.append(' rounds fell short of covering buybacks. ');
+    summary.append(' comparable rounds fell short using reported buybacks. ');
   }
-  const disputed = new Set(disagreements.flatMap(d => d.weeks));
+  const disputed = new Set([...disagreements, ...receiptDifferences].flatMap(d => d.weeks));
   const pending = rows.filter(row => row.revenue != null && row.cover == null && !disputed.has(row.week)).length;
   if (pending) {
     summary.append(`${pending} ${pending === 1 ? 'round is' : 'rounds are'} excluded because spend is zero or incomplete. `);
   }
   summary.append(`Dashboard checked ${fmtDate(observedAt)}.`);
+  const verified = rows.filter(row => row.checkedDays === row.totalDays).length;
+  if (verified < rows.length) el('p', 'sub', `Complete contract readings available for ${verified} of ${rows.length} rounds.`, panel);
+  if (rows.some(row => row.stateDays)) {
+    const source = el('p', 'fine', 'Historical Base logs are incomplete. For those dates through 20 Dec 2026 we use Optimism executions and the Base contract’s ', panel);
+    link('https://basescan.org/address/0xc6aa8963179fb1f6a9276919e75afdafdfe80afa#code', 'last buyback time', source);
+    source.append(', which was zero at both ends of the period.');
+  }
   if (missing > 0) el('p', 'sub', missing === 1
     ? `Round ${r.week} is excluded until Overtime’s result is verified.`
     : `The latest ${missing} rounds are excluded until Overtime’s results are verified.`, panel);
 
   for (const { cutoff, feedUsd, chainUsd, weeks } of disagreements) {
+    if (receiptDifferences.some(d => d.day === Math.floor(cutoff / 86400) * 86400)) continue;
     const affected = weeks.length === 1 ? `Round ${weeks[0]} is` : `Rounds ${weeks.join(' and ')} are`;
     const figures = Math.round(chainUsd) === feedUsd
       ? 'The daily total matches, but the split between Optimism and Base needs a recheck.'
       : `Optimism and Base receipts show ${chainUsd.toLocaleString('en-GB', { maximumFractionDigits: 6 })} USDC. DefiLlama reported ${dollars(feedUsd)}.`;
     el('p', 'stale-note', `${affected} excluded pending a buyback check for ${fmtDate(cutoff)}. ${figures}`, panel);
+  }
+  if (receiptDifferences.length) {
+    const detail = el('details', 'receipt-details', null, panel);
+    const n = receiptDifferences.length;
+    el('summary', null, `DefiLlama and contract amounts differ on ${n} ${n === 1 ? 'date' : 'dates'}`, detail);
+    el('p', 'fine', 'The contract comparison includes these dates. The separate feed comparison excludes affected rounds.', detail);
+    table(el('div', 'table-wrap', null, detail), ['UTC day', 'Round', 'Feed', 'Contracts'],
+      receiptDifferences.map(d => [fmtDate(d.day), d.weeks.join(', '), dollars(d.feedUsd), dollars(d.chainUsd)]));
+  }
+  if (result.onchainCount && counted) {
+    el('p', 'fine', `Of the ${counted} rounds with comparable feed figures, ${short} fell short.`, panel);
   }
 
   const latest = el('div', 'round-latest', null, panel);
@@ -612,31 +634,35 @@ function renderRounds(result) {
   el('h3', null, `Round ${r.week}`, title);
   const start = fmtDate(r.start), end = fmtDate(r.end);
   el('p', 'sub', `${start.slice(-4) === end.slice(-4) ? start.slice(0, -5) : start} – ${end}`, title);
-  const gap = ok(r.revenue) && ok(r.buybacks) ? r.revenue - r.buybacks : null;
+  const spend = r.receiptBuybacks ?? r.buybacks;
+  const gap = ok(r.revenue) && ok(spend) ? r.revenue - spend : null;
   const comment = r.revenue == null ? 'Awaiting Overtime revenue'
-    : r.buybacks == null ? 'Awaiting buyback check' : r.buybacks === 0 ? 'No buybacks'
+    : disputed.has(r.week) && r.receiptBuybacks == null ? 'Buyback figures disagree'
+    : spend == null ? 'Awaiting buyback check' : spend === 0 ? 'No buybacks'
     : gap < 0 ? `${dollars(-gap)} short` : gap === 0 ? 'Exactly covered' : `${dollars(gap)} left after buybacks`;
-  el('p', 'round-gap' + (r.buybacks > 0 && ok(gap) && gap < 0 ? ' shortfall' : ''), comment, title);
+  el('p', 'round-gap' + (spend > 0 && ok(gap) && gap < 0 ? ' shortfall' : ''), comment, title);
   const wrap = el('div', 'table-wrap', null, latest);
-  table(wrap, ['Monday start', 'Result', 'Buybacks', 'Cover'], [
-    ['Round · 15:08:31', dollars(r.revenue), dollars(r.buybacks), coverRatio(r.cover)],
-    ['Watch · 00:00:00', dollars(r.utcRevenue), dollars(r.utcBuybacks), coverRatio(r.utcBuybacks > 0 && ok(r.utcRevenue) ? r.utcRevenue / r.utcBuybacks : null)]
+  table(wrap, ['Comparison', 'Result', 'Buybacks', 'Cover'], [
+    ['Round feed', dollars(r.revenue), dollars(r.buybacks), coverRatio(r.feedCover)],
+    [`Contracts · ${r.checkedDays}/${r.totalDays} days`, dollars(r.revenue), dollars(r.receiptBuybacks), coverRatio(r.receiptCover)],
+    ['UTC week', dollars(r.utcRevenue), dollars(r.utcBuybacks), coverRatio(r.utcBuybacks > 0 && ok(r.utcRevenue) ? r.utcRevenue / r.utcBuybacks : null)]
   ], { text: [0] });
 
-  el('p', 'fine', 'Both weeks start on Monday, in UTC. Overtime uses its liquidity pool round and includes sportsbook fees. OVER Watch uses seven full days of DefiLlama results, after free-bet winnings and tracked referral fees. Buybacks use DefiLlama’s totals across chains for full days and Optimism and Base receipts to split Mondays. Only the rolling 90-day result sets the grade.', panel);
+  el('p', 'fine', 'Both weeks start on Monday, in UTC. Overtime includes sportsbook fees. Watch uses seven full days of DefiLlama results, after free-bet winnings and tracked referral fees. The round feed uses DefiLlama for full days and splits Mondays at 15:08:31 UTC. The contract total covers Optimism and Base over that same round. Only the rolling 90-day result sets the grade.', panel);
   const details = el('details', null, null, panel);
   el('summary', null, `Compare all ${rows.length} closed rounds`, details);
   const history = el('div', 'table-wrap', null, details);
   history.tabIndex = 0;
   history.setAttribute('role', 'region');
   history.setAttribute('aria-label', 'Weekly comparison in US dollars');
-  table(history, ['Round', 'Monday start', 'Overtime result', 'Round buys', 'Round cover', 'Watch result', 'Watch buys', 'Watch cover'],
+  table(history, ['Round', 'Monday start', 'Overtime result', 'Round feed buys', 'Feed cover', 'Days checked', 'Contract buys', 'Contract cover', 'Watch result', 'Watch buys', 'Watch cover'],
     rows.map(row => [
-      row.week, fmtDate(row.start), dollars(row.revenue), dollars(row.buybacks), coverRatio(row.cover),
+      row.week, fmtDate(row.start), dollars(row.revenue), dollars(row.buybacks), coverRatio(row.feedCover),
+      `${row.checkedDays}/${row.totalDays}`, dollars(row.receiptBuybacks), coverRatio(row.receiptCover),
       dollars(row.utcRevenue), dollars(row.utcBuybacks),
       coverRatio(row.utcBuybacks > 0 && ok(row.utcRevenue) ? row.utcRevenue / row.utcBuybacks : null)
     ]), { text: [1] });
-  el('p', 'fine', 'We check each Monday against DefiLlama’s full day before splitting it at 15:08:31 UTC. A dash means the reading is incomplete or there were no buybacks to cover.', details);
+  el('p', 'fine', 'Each round spans two partial Mondays and six full UTC days. Contract totals need all eight dates. The UTC week starts at midnight. A dash means the reading is incomplete or there were no buybacks to cover.', details);
 }
 
 function renderSupply() {
@@ -775,6 +801,7 @@ function renderSupply() {
   const paywalled = missingRaw.length > 0 && missingRaw.every(([, c]) => /\b402\b/.test(c.holdersError || ''));
   const list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   $('holders-note').textContent = `The largest holders outside the house: not the bridge pool, a burn address, a buyback contract, a THALES swap contract, a treasury wallet, an Overtime admin multisig, one of the house’s betting pools, or a casino or Speed Markets contract. ${covered.length ? `They come from the holder lists on ${list(covered)}.` : ''}`
+    + (sup.chains?.base?.holderSource === 'GoPlus' ? ' Base coverage is partial. GoPlus supplies up to ten candidate addresses and account types. Balances are checked onchain.' : '')
     + (combined ? ' An ordinary wallet shows its OVER on all four chains added up, Base included, read straight from each chain; contracts are listed per chain.' : '')
     + (missing.length ? ` ${list(missing)}’s own list ${missing.length === 1 ? 'isn’t' : 'aren’t'} included: ${paywalled
       ? `Blockscout only serves ${missing.length === 1 ? 'its' : 'their'} holder list${missing.length === 1 ? '' : 's'} on a paid plan, so a wallet holding OVER only there can be missing.`

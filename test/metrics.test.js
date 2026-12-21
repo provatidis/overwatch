@@ -81,6 +81,36 @@ test('buyback cover: a losing week is context, not the grade', () => {
   assert.match(c.text, /1 of \d+ weeks didn’t cover/);
 });
 
+test('incomplete or duplicate UTC dates cannot change the buyback cover grade', () => {
+  const end = day(2026, 12, 20);
+  const rev = series(end - 179 * DAY, end, 6000);
+  const buy = series(end - 179 * DAY, end, 2300);
+  for (const mutate of [rows => rows.splice(-45, 1), rows => { rows.at(-45).t = rows.at(-46).t; },
+    rows => { rows.at(-45).v = null; }]) {
+    const altered = structuredClone(buy);
+    mutate(altered);
+    const stats = computeStats({ rev, buy: altered });
+    assert.equal(stats.buy90, null);
+    assert.equal(stats.buy30, 69000);
+    assert.equal(check(computeChecks(stats), 'cover').state, 'unknown');
+    assert.equal(computeStats({ rev: altered, buy }).rev90, null);
+  }
+  buy.at(-8).v = 0;
+  assert.equal(computeStats({ rev, buy }).buy90, 89 * 2300);
+});
+
+test('missing history cannot invent a losing week or a zero minimum coverage', () => {
+  const end = METHOD_CHANGE + 119 * DAY;
+  const rev = series(METHOD_CHANGE, end, 6000);
+  const buy = series(METHOD_CHANGE, end, 2000);
+  const good = computeStats({ rev, buy });
+  rev.splice(-4, 1);
+  const withGap = computeStats({ rev, buy });
+  assert.equal(withGap.coverWeeks, good.coverWeeks - 1);
+  assert.equal(withGap.coverWeeksShort, 0);
+  assert.equal(withGap.coverMin90, 3);
+});
+
 test('multiples round down, so a figure never shows at a threshold it hasn’t reached', () => {
   assert.equal(times(1.49), '1.4×');
   assert.equal(times(1.5), '1.5×');

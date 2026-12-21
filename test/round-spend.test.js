@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OVER } from '../lib/config.js';
 import { BUYBACK_TOPIC } from '../lib/house-transfers.js';
-import { collectRoundSpend } from '../lib/round-spend.js';
+import { collectReceiptDays, collectRoundSpend, roundReceiptSpend } from '../lib/round-spend.js';
 
 const DAY = 86_400, WEEK = 7 * DAY;
 const monday = Date.UTC(2026, 11, 7) / 1000, hour = 15 * 3600 + 8 * 60 + 31;
@@ -11,7 +11,76 @@ const chains = ['optimism', 'base'];
 const hex = n => '0x' + n.toString(16);
 const word = n => BigInt(n).toString(16).padStart(64, '0');
 
-function fixture({ noBase = false } = {}) {
+test('full-day receipts on both chains preserve a Friday difference and the partial Monday boundaries', async () => {
+  const f = fixture({ wholeDays: true });
+  const inputs = { ...f, rounds: f.rounds.slice(0, 1), maxDays: Infinity };
+  const buybacks = new Map(f.buybacks), friday = monday + 4 * DAY;
+  const checked = await collectReceiptDays(inputs);
+  assert.deepEqual(checked.errors, []);
+  assert.equal(Object.keys(checked.receipts).length, 8);
+  assert.deepEqual(checked.receipts[friday].base, [0, 17e6]);
+  const firstRound = roundReceiptSpend(f.rounds[0], checked.receipts, buybacks, f.asOf);
+  assert.equal(firstRound.usd, 1964.000001);
+  assert.deepEqual(firstRound.differences, [{ day: friday, feedUsd: 300, chainUsd: 267 }]);
+  assert.equal(firstRound.checkedDays, 8);
+  buybacks.set(friday, 267);
+  assert.deepEqual(roundReceiptSpend(f.rounds[0], checked.receipts, buybacks, f.asOf).differences, []);
+  const earlier = roundReceiptSpend(f.rounds[0], checked.receipts, buybacks, middle);
+  assert.equal(earlier.usd, null);
+  assert.equal(earlier.checkedDays, 7);
+  f.requests.length = 0;
+  await collectReceiptDays({ ...inputs, receipts: checked.receipts });
+  assert.equal(f.requests.length, 0, 'unchanged dispute waits a week');
+  const retried = await collectReceiptDays({ ...inputs, receipts: checked.receipts, asOf: f.asOf + WEEK });
+  assert.equal(retried.receipts[friday].checkedAt, f.asOf + WEEK);
+  assert.ok(f.requests.some(x => x.chain === 'base'));
+});
+
+test('historical Base state is limited to zero spend in the documented period and gives way to event reads', async () => {
+  const f = fixture({ wholeDays: true, noBase: true });
+  const checked = await collectReceiptDays({ ...f, maxDays: Infinity });
+  const receipts = checked.receipts, buys = new Map(f.buybacks);
+  const read = round => roundReceiptSpend(round, receipts, buys, f.asOf);
+  receipts[monday].baseSource = 'lastBuyback';
+  assert.equal(read(f.rounds[0]).stateDays, 1);
+  receipts[last - hour].baseSource = 'lastBuyback';
+  assert.equal(read(f.rounds[1]).usd, null, '21 December is outside the baseline');
+  delete receipts[last - hour].baseSource;
+  const friday = monday + 4 * DAY;
+  receipts[friday].baseSource = 'lastBuyback';
+  assert.equal(read(f.rounds[0]).usd, null, 'nonzero Base amounts require execution logs');
+  receipts[friday].base = [0, 0];
+  assert.equal(read(f.rounds[0]).stateDays, 2);
+  const fresh = await collectReceiptDays({ ...f, receipts, asOf: f.asOf + DAY });
+  assert.equal(fresh.receipts[monday].baseSource, undefined);
+  assert.equal(fresh.receipts[friday].baseSource, 'lastBuyback', 'disputed days still wait a week');
+});
+
+test('receipt collection resumes from individual days, withholds failed chain reads and respects its budget', async () => {
+  const f = fixture({ wholeDays: true, noBase: true });
+  const limited = await collectReceiptDays({ ...f, maxDays: 2 });
+  assert.deepEqual(Object.keys(limited.receipts).map(Number), [monday + 13 * DAY, monday + 14 * DAY]);
+  assert.ok(f.requests.some(x => x.chain === 'base'), 'a feed zero still gets checked');
+  const failBase = (chain, method, params) => {
+    if (chain === 'base' && method === 'eth_getLogs') throw new Error('RPC unavailable');
+    return f.rpc(chain, method, params);
+  };
+  const failed = await collectReceiptDays({ ...f, maxDays: 1, rpc: failBase, receipts: limited.receipts });
+  assert.deepEqual(failed.receipts, limited.receipts);
+  assert.match(failed.errors[0], /RPC unavailable/);
+  const saved = [];
+  await assert.rejects(collectReceiptDays({ ...f, receipts: failed.receipts, onDay: days => {
+    saved.push(days);
+    throw new Error('interrupted after write');
+  } }), /interrupted/);
+  assert.equal(Object.keys(saved[0]).length, 3);
+  f.requests.length = 0;
+  const stopped = await collectReceiptDays({ ...f, receipts: saved[0], deadline: Date.now() - 1 });
+  assert.equal(f.requests.length, 0);
+  assert.deepEqual(stopped.receipts, saved[0]);
+});
+
+function fixture({ noBase = false, wholeDays = false } = {}) {
   const asOf = monday + 16 * DAY, genesis = monday - DAY;
   // Base changes cadence partway through this history. A cadence guess cannot
   // decide which side of a cutoff a purchase belongs to.
@@ -31,8 +100,6 @@ function fixture({ noBase = false } = {}) {
   for (let d = 0; d < 15; d++) {
     const time = monday + DAY * d, opDay = 165 + d, baseDay = noBase ? 0 : 25.000001;
     buybacks.push([time, d % 7 === 0 ? opDay + baseDay : 300]);
-    if (d % 7 !== 0) continue;
-    breakdown.push([time, { 'OP Mainnet': { Overtime: opDay }, Base: { Overtime: baseDay }, Arbitrum: { Overtime: 0 } }]);
     function purchase(chain, time, usd, offset = 0) {
       const n = firstNumber(chain, time) + offset;
       logs[chain].push({
@@ -41,6 +108,14 @@ function fixture({ noBase = false } = {}) {
         data: '0x' + word(Math.round(usd * 1e6)) + word(12345678901234567n)
       });
     }
+    if (d % 7 !== 0) {
+      if (wholeDays) {
+        purchase('optimism', time, 250);
+        purchase('base', time + 2, d === 4 ? 17 : 50);
+      }
+      continue;
+    }
+    breakdown.push([time, { 'OP Mainnet': { Overtime: opDay }, Base: { Overtime: baseDay }, Arbitrum: { Overtime: 0 } }]);
     purchase('optimism', time, 100 + d);
     purchase('optimism', time + hour, 65);
     if (!noBase) {
@@ -60,7 +135,7 @@ function fixture({ noBase = false } = {}) {
     assert.equal(address, OVER.buybackContracts[chain]);
     assert.deepEqual(topics, [BUYBACK_TOPIC]);
     const start = Number(BigInt(fromBlock)), end = Number(BigInt(toBlock));
-    assert.equal(Math.floor((timestamp(chain, start) - monday) / DAY) % 7, 0);
+    if (!wholeDays) assert.equal(Math.floor((timestamp(chain, start) - monday) / DAY) % 7, 0);
     assert.ok(timestamp(chain, end) - timestamp(chain, start) < DAY);
     return logs[chain].filter(log => Number(log.blockNumber) >= start && Number(log.blockNumber) <= end);
   }
