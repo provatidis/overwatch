@@ -91,7 +91,7 @@ function checkSeries(name, rows, prevRows, now) {
 }
 
 // ---------- Onchain reads ----------
-async function rpcRaw(chain, method, params) {
+export async function rpcRaw(chain, method, params) {
   if (ctx.rpc) return ctx.rpc(chain, method, params);
   let last, rangeError;
   const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : ctx.old ? [...(OLD_STATE[chain] || []), ...RPCS[chain]] : RPCS[chain];

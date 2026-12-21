@@ -1,6 +1,8 @@
 // OVER watch page. Reads the daily snapshot (data/latest.json) and a live price.
 import { ANNOTATIONS, CHAIN_NAMES, EXPLORERS, OVER, HOUSE, DEAD, METHOD_CHANGE, treasuryFor } from './lib/config.js';
 import { money, tokens, coins, axisMoney, axisTokens, pct, fmtDate, shortMonth, ok } from './lib/format.js';
+import { compareRounds } from './lib/rounds.js';
+import { dashboardBurnComparison } from './lib/burn-comparison.js';
 import {
   DAY, dailySeries, fromPairs, parseTreasury, treasuryFromRows, readingsFromHistory, overReadingsFromHistory, completeDays, aggregate, periodStart,
   periodNext, periodLabel, computeStats, computeChecks, computeFlows, FLOWS_MIN_DAYS, voterGroup, GRADE, RANK
@@ -373,6 +375,7 @@ function check(parent, c, evidence) {
   h.appendChild(document.createTextNode(` · ${c.title}`));
   if (c.why) el('p', 'check-why', c.why, body);
   el('p', 'check-text', c.text, body);
+  if (c.id === 'cover') link('#rounds', 'Compare Overtime’s weekly rounds', el('p', 'check-evidence', null, body));
   if (c.id === 'houseOver') showHouseEvidence(body, evidence);
   if (c.staleSince) {
     const note = c.id === 'houseOver' ? 'The current reading is incomplete. Alerts resume when coverage is complete.' : `Today’s update failed, so this uses data from ${c.staleSince}. No alerts until it refreshes.`;
@@ -568,6 +571,61 @@ function renderTrends() {
   }
 }
 
+const dollars = value => ok(value) ? `${value < 0 ? '−' : ''}$${coins(Math.abs(value))}` : '—';
+const coverRatio = value => !ok(value) ? '—' : value < 0 ? 'Loss'
+  : value < 1 && value >= 0.995 ? '<1.00×' : `${value.toFixed(2)}×`;
+
+function renderRounds(result) {
+  const panel = $('round-content');
+  panel.replaceChildren();
+  if (!result) {
+    el('p', 'sub', 'No verified weekly comparison is available.', panel);
+    return;
+  }
+  const { rows, counted, short, missing, observedAt } = result;
+  const r = rows[0];
+  const summary = el('p', 'round-summary', null, panel);
+  if (counted) {
+    el('strong', null, `${short} of ${counted}`, summary);
+    summary.append(' rounds fell short of covering buybacks. ');
+  }
+  if (counted < rows.length) {
+    const n = rows.length - counted;
+    summary.append(`${n} ${n === 1 ? 'round has' : 'rounds have'} zero or unverified spend and ${n === 1 ? 'is' : 'are'} excluded. `);
+  }
+  summary.append(`Dashboard checked ${fmtDate(observedAt)}.`);
+  if (missing > 0) el('p', 'stale-note', `Waiting for ${missing === 1 ? 'one newer round' : missing + ' newer rounds'}. Figures below end on ${fmtDate(r.end)}.`, panel);
+
+  const latest = el('div', 'round-latest', null, panel);
+  const title = el('div', null, null, latest);
+  el('h3', null, `Round ${r.week}`, title);
+  el('p', 'sub', `${fmtDate(r.start).replace(/ \d{4}$/, '')} – ${fmtDate(r.end)}`, title);
+  const gap = r.revenue - r.buybacks;
+  const comment = r.buybacks == null ? 'Awaiting verified buyback spend' : r.buybacks === 0 ? 'No buybacks'
+    : gap < 0 ? `${dollars(-gap)} short` : gap === 0 ? 'Exactly covered' : `${dollars(gap)} left after buybacks`;
+  el('p', 'round-gap' + (r.buybacks > 0 && gap < 0 ? ' shortfall' : ''), comment, title);
+  const wrap = el('div', 'table-wrap', null, latest);
+  table(wrap, ['Monday start', 'Result', 'Buybacks', 'Cover'], [
+    ['Round · 15:08:31', dollars(r.revenue), dollars(r.buybacks), coverRatio(r.cover)],
+    ['Watch · 00:00:00', dollars(r.utcRevenue), dollars(r.utcBuybacks), coverRatio(r.utcBuybacks > 0 && ok(r.utcRevenue) ? r.utcRevenue / r.utcBuybacks : null)]
+  ], { text: [0] });
+
+  el('p', 'fine', 'Both weeks start on Monday, in UTC. Overtime uses its liquidity pool round and includes sportsbook fees. OVER Watch uses seven full days of DefiLlama results, after free-bet winnings and tracked referral fees. Buybacks follow each window’s cutoff. Only the rolling 90-day result sets the grade.', panel);
+  const details = el('details', null, null, panel);
+  el('summary', null, `Compare all ${rows.length} closed rounds`, details);
+  const history = el('div', 'table-wrap', null, details);
+  history.tabIndex = 0;
+  history.setAttribute('role', 'region');
+  history.setAttribute('aria-label', 'Weekly comparison in US dollars');
+  table(history, ['Round', 'Monday start', 'Overtime result', 'Round buys', 'Round cover', 'Watch result', 'Watch buys', 'Watch cover'],
+    rows.map(row => [
+      row.week, fmtDate(row.start), dollars(row.revenue), dollars(row.buybacks), coverRatio(row.cover),
+      dollars(row.utcRevenue), dollars(row.utcBuybacks),
+      coverRatio(row.utcBuybacks > 0 && ok(row.utcRevenue) ? row.utcRevenue / row.utcBuybacks : null)
+    ]), { text: [1] });
+  el('p', 'fine', 'Buyback spending uses DefiLlama for full UTC days and SafeBox executions to split Mondays at 15:08:31 UTC. A dash means the reading is incomplete or there were no buybacks to cover.', details);
+}
+
 function renderSupply() {
   const sup = state.data && state.data.supply;
   const tiles = $('supply-tiles');
@@ -579,7 +637,11 @@ function renderSupply() {
   const price = state.price && state.price.usd;
   const supplySrc = state.data.sources && state.data.sources.supply;
   $('supply-asof').textContent = supplySrc && !supplySrc.ok ? `Today’s onchain read failed, so these figures are from ${sourceDate('supply')}.` : '';
+  const comparison = dashboardBurnComparison(state.data);
   tile(tiles, 'Circulating supply', tokens(sup.circulating), { unit: 'OVER', note: `${pct(sup.circulating / sup.max)} of the ${tokens(sup.max)} maximum` });
+  if (comparison) {
+    el('p', 'note', `Excluding buyback inventory leaves ${coins(comparison.remaining)} OVER under Overtime’s definition.`, tiles.lastElementChild);
+  }
   // Every burn, from buybacks and from bets placed in OVER, shows up as growth in burned supply.
   const burns = state.history.filter(h => ok(h.burned)).map(h => ({ t: Date.parse(h.date) / 1000, v: h.burned }));
   const recent = burns.filter(b => b.t >= burns[burns.length - 1]?.t - 30 * DAY);
@@ -587,6 +649,11 @@ function renderSupply() {
     ? `${tokens(recent[recent.length - 1].v - recent[0].v)} burned since ${fmtDate(recent[0].t)}${ok(price) ? `, about ${money((recent[recent.length - 1].v - recent[0].v) * price)}` : ''}`
     : `${pct(sup.burned / sup.max)} of the maximum. Daily burn shows from the second snapshot.`;
   tile(tiles, 'Burned so far', tokens(sup.burned), { unit: 'OVER', note: burnNote });
+  if (comparison) {
+    const note = el('p', 'note', null, tiles.lastElementChild);
+    link('https://www.overtimemarkets.xyz/dashboard', 'Overtime’s dashboard', note);
+    note.append(` counts ${coins(sup.buybackInventory)} OVER in buyback contracts toward burns. That gives ${coins(comparison.burned)} OVER (${(100 * comparison.burned / sup.max).toFixed(2)}%) at this reading.`);
+  }
   if (ok(sup.house)) {
     const where = [`${tokens(sup.treasury)} in treasury wallets`, ok(sup.adminOver) ? `${tokens(sup.adminOver)} in Overtime’s admin multisigs` : null, `${tokens(sup.overPools)} in the OVER betting pools and open bets`, ok(sup.gamesOver) ? `${tokens(sup.gamesOver)} in the casino and Speed Markets` : null, ok(sup.swapOver) && sup.swapOver > 0 ? `${tokens(sup.swapOver)} in the THALES swap contracts` : null].filter(Boolean);
     tile(tiles, 'Held by the house', tokens(sup.house), { unit: 'OVER', note: `${pct(sup.house / sup.circulating)} of circulating: ${where.slice(0, -1).join(', ')} and ${where[where.length - 1]}` });
@@ -903,6 +970,7 @@ async function load() {
   const live = livePrice();
   live.catch(() => {});
   const early = window.owData || [];
+  const weekly = getJSON('./data/rounds.json', 12000, { cache: 'no-cache' }).catch(() => null);
   const [snap, hist] = await Promise.allSettled([
     early[0] ? withTimeout(early[0], 20000) : getJSON('./data/latest.json', 20000, { cache: 'no-cache' }),
     early[1] ? withTimeout(early[1], 20000) : getJSON('./data/browser-history.json', 20000, { cache: 'no-cache' })
@@ -927,6 +995,9 @@ async function load() {
   if (state.data && state.data.price) state.price = { ...state.data.price, stale: true };
   state.loaded = true;
   renderAll();
+  // Older comparisons and provider outages must not delay the rest of the site.
+  weekly.then(record => compareRounds(record, state.data, Math.floor(Date.now() / 1000)))
+    .then(renderRounds, () => renderRounds(null));
   const status = $('status');
   status.textContent = notes.join(' ');
   if (!state.data || staleSources().length) status.classList.add('error');
