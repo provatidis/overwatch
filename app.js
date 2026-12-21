@@ -2,9 +2,10 @@
 import { ANNOTATIONS, CHAIN_NAMES, EXPLORERS, OVER, HOUSE, DEAD, METHOD_CHANGE, treasuryFor } from './lib/config.js';
 import { money, tokens, coins, axisMoney, axisTokens, pct, fmtDate, shortMonth, ok } from './lib/format.js';
 import { compareRounds } from './lib/rounds.js';
+import { reserveAdjustment } from './lib/flow-reserves.js';
 import { dashboardBurnComparison } from './lib/burn-comparison.js';
 import {
-  DAY, dailySeries, fromPairs, parseTreasury, treasuryFromRows, readingsFromHistory, overReadingsFromHistory, completeDays, aggregate, periodStart,
+  DAY, dailySeries, snapshotDays, parseTreasury, treasuryFromRows, readingsFromHistory, overReadingsFromHistory, completeDays, aggregate, periodStart,
   periodNext, periodLabel, computeStats, computeChecks, computeFlows, FLOWS_MIN_DAYS, voterGroup, GRADE, RANK
 } from './lib/metrics.js';
 
@@ -516,30 +517,61 @@ function renderSummary() {
   renderFlows(readings);
 }
 
-// Where the money went: what the house made, minus buybacks, against what happened to its stablecoins.
+// Compare balances sampled onchain with reporting periods that end at UTC midnight.
 function renderFlows(readings) {
   const f = computeFlows(readings, state.rev, state.buy);
   const box = $('flows');
   box.replaceChildren();
   if (!f.ready) {
-    const start = f.since ? fmtDate(f.since) : 'the first onchain pool reading';
-    const ready = f.since ? fmtDate(f.since + FLOWS_MIN_DAYS * DAY) : null;
-    el('p', 'flows-wait', `This needs all the house’s money (treasury, betting pools and open bets, casino and Speed Markets) on two dates. Readings started ${start}${ready ? `, and the first ${FLOWS_MIN_DAYS}-day view appears on ${ready}` : ''}. It then covers the latest 30 days.`, box);
+    const explanation = f.missing
+      ? 'A daily house result or buyback total is missing or duplicated within this window.'
+      : `This comparison needs two complete bankroll readings at least ${FLOWS_MIN_DAYS} days apart.${f.since ? ' The first is dated ' + fmtDate(f.since) + '.' : ''}`;
+    el('p', 'flows-wait', explanation, box);
     return;
   }
   const s = el('p', 'flows-line', null, box);
-  const strong = t => el('strong', null, t, s);
-  s.append(`From ${fmtDate(f.from)} to ${fmtDate(f.to)}, the house ${f.result >= 0 ? 'made' : 'lost'} `); strong(money(Math.abs(f.result)));
-  s.append(' and spent '); strong(money(f.buys)); s.append(' on buybacks, so its money should have moved by ');
-  strong(money(f.expected)); s.append('. It moved by '); strong(money(f.change));
-  s.append(`, leaving ${money(f.other)} in other flows.`);
-  table(el('div', null, null, box), ['', `${f.days} days`], [
-    ['House result', money(f.result)],
-    ['Bought back', money(-f.buys)],
-    ['Expected change', money(f.expected)],
-    ['Actual change in the house’s money', `${money(f.change)} (treasury ${money(f.treasuryChange)}, betting pools ${money(f.poolsChange)}, casino and Speed Markets ${money(f.gamesChange)})`],
-    ['Other flows', money(f.other)]
-  ]);
+  const adjusted = reserveAdjustment(f, state.data?.flowReserves);
+  s.append(`From ${fmtDate(f.from)} to ${fmtDate(f.to)}, tracked balances changed by `);
+  el('strong', null, dollars(f.change), s);
+  s.append(' against an expected change of ');
+  el('strong', null, dollars(f.expected), s);
+  s.append(adjusted ? '. Including unspent buyback cash leaves ' : '. That leaves ');
+  el('strong', null, dollars(adjusted?.difference ?? f.other), s);
+  s.append(' unreconciled.');
+  const measures = [
+    ['House result', dollars(f.result)], ['Reported buybacks', dollars(-f.buys)],
+    ['Expected change after buybacks', dollars(f.expected)],
+    ['Treasury wallets and admin multisigs', dollars(f.treasuryChange)],
+    ['Betting pools and house share of open bets', dollars(f.poolsChange)],
+    ['Casino and Speed Markets', dollars(f.gamesChange)],
+    ['Combined balance change', dollars(f.change)], ['Unreconciled difference', dollars(f.other)]
+  ];
+  if (adjusted) {
+    measures.push(['Change in unspent buyback USDC', dollars(adjusted.change)],
+      ['Unreconciled after including that cash', dollars(adjusted.difference)]);
+  }
+  table(el('div', null, null, box), ['Measure', `${f.days} days`], measures);
+  if (!adjusted) {
+    el('p', 'fine', 'The comparison including unspent buyback cash needs verified USDC balances at both endpoints.', box);
+  }
+  const sampled = (day, time) => fmtDate(day) + (ok(time) ? ' at ' + new Date(time * 1000).toISOString().slice(11, 16) + ' UTC' : ' (time unavailable)');
+  el('p', 'fine', `The balance snapshots ran on ${sampled(f.from, f.fromTime)} and ${sampled(f.to, f.toTime)}. Reported results and buybacks cover midnight UTC on ${fmtDate(f.from)} up to midnight UTC on ${fmtDate(f.to)}. Bets can settle and funds can move between those cutoffs.`, box);
+  el('p', 'fine', 'The Optimism and Base buyback contracts can hold USDC between funding and purchases. Transfers between tracked wallets and betting pools cancel out. We cannot tell how much of the remaining difference went to expenses.', box);
+  const detail = el('details', null, null, box);
+  el('summary', null, 'Largest gaps between readings', detail);
+  el('p', 'fine', 'These differences use the three tracked balances before the buyback cash adjustment.', detail);
+  const largest = [...f.intervals].sort((a, b) => Math.abs(b.other) - Math.abs(a.other)).slice(0, 3);
+  table(el('div', 'table-wrap', null, detail),
+    ['Readings', 'Difference', 'Treasury', 'Pools', 'Games', 'Expected'], largest.map(i => [
+      `${fmtDate(i.from)} – ${fmtDate(i.to)}`, dollars(i.other), dollars(i.treasuryChange),
+      dollars(i.poolsChange), dollars(i.gamesChange), dollars(i.expected)
+    ]));
+  const sources = el('p', 'fine', null, box);
+  link('./data/history.json', 'Balance history', sources);
+  sources.append(' · ');
+  link('./data/latest.json', 'Daily results and buybacks', sources);
+  sources.append(' · ');
+  link('https://github.com/provatidis/overwatch#21-december-2026-reconciliation', '21 Dec transfer receipts and reconciliation', sources);
 }
 
 const cutoff = () => state.range === 'all' ? -Infinity : Date.now() / 1000 - state.range * DAY;
@@ -1026,8 +1058,8 @@ async function load() {
   if (snap.status === 'fulfilled') {
     const d = state.data = snap.value;
     state.now = d.generatedAt;
-    state.rev = d.revenue ? completeDays(fromPairs(d.revenue), d.generatedAt) : null;
-    state.buy = d.buybacks ? completeDays(fromPairs(d.buybacks), d.generatedAt) : null;
+    state.rev = snapshotDays(d.revenue, d.sources?.revenue, d.generatedAt);
+    state.buy = snapshotDays(d.buybacks, d.sources?.buybacks, d.generatedAt);
     state.treasury = d.treasury ? treasuryFromRows(d.treasury) : null;
     if (state.rev && state.rev.length) notes.push(`Figures run through ${fmtDate(state.rev[state.rev.length - 1].t)}, the last full day.`);
     notes.push(`Snapshot taken ${new Date(d.generatedAt * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC.`);

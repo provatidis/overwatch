@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAY, completeDays, aggregate, parseTreasury, computeStats, computeChecks, computeFlows,
+  DAY, completeDays, snapshotDays, aggregate, parseTreasury, computeStats, computeChecks, computeFlows,
   readingsFromHistory, overReadingsFromHistory, voterGroup, FIRST_COMPARABLE
 } from '../lib/metrics.js';
 import { houseEvidenceMarkdown } from '../lib/house-evidence.js';
@@ -16,6 +16,14 @@ test('completeDays drops the day still in progress', () => {
   const s = series(day(2026, 11, 18), day(2026, 11, 20), 1);
   const now = day(2026, 11, 20) + 4 * 3600;
   assert.deepEqual(completeDays(s, now).map(p => p.t), [day(2026, 11, 18), day(2026, 11, 19)]);
+});
+
+test('cached daily figures require a valid source time no later than their snapshot', () => {
+  const rows = [[DAY, 0], [2 * DAY, 25]];
+  assert.deepEqual(snapshotDays(rows, { ok: false, asOf: 2 * DAY }, 3 * DAY), [{ t: DAY, v: 0 }]);
+  for (const source of [undefined, { asOf: null }, { asOf: 4 * DAY }]) {
+    assert.equal(snapshotDays(rows, source, 3 * DAY), null);
+  }
 });
 
 test('aggregate marks periods that are still running or start mid-way', () => {
@@ -407,4 +415,21 @@ test('money reconciliation: other flows are what the result minus buybacks does 
 test('voter groups: TC-NFT is the council, OVER is holders', () => {
   assert.equal(voterGroup({ symbol: 'TC-NFT', strategies: ['erc20-balance-of'] }).council, true);
   assert.equal(voterGroup({ symbol: 'OVER', strategies: ['erc20-balance-of'] }).council, false);
+});
+
+test('reconciliation intervals span skipped balance dates and add to the full window', () => {
+  const start = day(2026, 11, 10), date = t => new Date(t * 1000).toISOString().slice(0, 10);
+  const readings = readingsFromHistory([0, 2, 8].map((n, i) => money4(date(start + n * DAY), {
+    moneyAsOf: start + n * DAY + 3600, walletStable: [1000, 700, 1500][i]
+  })));
+  const rev = series(start, start + 7 * DAY, 100), buy = series(start, start + 7 * DAY, 50);
+  const flow = computeFlows(readings, rev, buy);
+  assert.equal(flow.fromTime, start + 3600);
+  assert.equal(flow.toTime, start + 8 * DAY + 3600);
+  assert.deepEqual(flow.intervals.map(i => [i.to - i.from, i.expected, i.other]), [[2 * DAY, 100, -400], [6 * DAY, 300, 500]]);
+  for (const field of ['change', 'expected', 'other', 'treasuryChange', 'poolsChange', 'gamesChange']) {
+    assert.equal(flow[field], flow.intervals.reduce((sum, i) => sum + i[field], 0));
+  }
+  assert.equal(computeFlows(readings, [rev[0], ...rev.slice(0, -1)], buy).ready, false);
+  assert.equal(computeFlows(readings, rev, [...buy, buy[0]]).ready, false);
 });

@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { browserHistory } from '../lib/browser-history.js';
 import { OVER } from '../lib/config.js';
-import { readingsFromHistory } from '../lib/metrics.js';
+import { computeFlows, readingsFromHistory, snapshotDays } from '../lib/metrics.js';
 import { makeWorld, runDay, tempDir, DAY, T0, ADDR } from './fake-world.js';
 
 const latest = async dir => JSON.parse(await readFile(path.join(dir, 'latest.json'), 'utf8'));
@@ -50,6 +50,56 @@ test('an empty but successful revenue reply keeps the last good series', async (
   assert.equal(r.next.sources.revenue.ok, false);
   assert.equal(r.next.revenue.length, before);
   assert.ok(r.next.errors.some(e => e.startsWith('house result')));
+});
+
+test('a carried feed cannot turn yesterday’s unfinished row into a full day at midnight', async () => {
+  const w = makeWorld({ defaultBets: 1 }), dir = await tempDir();
+  await runDay(w, dir, 0);
+  const fetch = w.fetch;
+  w.fetch = async (url, opts) => {
+    const response = await fetch(url, opts);
+    if (!String(url).includes('dataType=dailyRevenue')) return response;
+    const feed = await response.json();
+    feed.totalDataChart.at(-1)[1] = -99_400;
+    return Response.json(feed);
+  };
+  const saved = await runDay(w, dir, 6);
+  w.fetch = fetch;
+  const partial = Math.floor((T0 + 6 * DAY) / DAY) * DAY;
+  assert.deepEqual(saved.next.revenue.at(-1), [partial, -99_400]);
+  // The consumer gets the same series and filters as the collector.
+  const browserFlows = async () => {
+    const d = await latest(dir);
+    const rows = JSON.parse(await readFile(path.join(dir, 'browser-history.json'), 'utf8'));
+    return computeFlows(readingsFromHistory(rows),
+      snapshotDays(d.revenue, d.sources.revenue, d.generatedAt),
+      snapshotDays(d.buybacks, d.sources.buybacks, d.generatedAt));
+  };
+  w.fail.add('revenue-empty');
+  const failed = await runDay(w, dir, 7);
+  assert.equal(failed.stats.lastT, partial - DAY);
+  assert.equal(failed.stats.rateT, partial);
+  assert.equal(failed.stats.rev7, 42_000);
+  assert.equal(failed.flows.ready, false);
+  assert.equal(failed.flows.missing, true);
+  assert.equal(failed.next.flowReserves, null);
+  assert.deepEqual(await browserFlows(), failed.flows);
+
+  w.fail.clear();
+  const recovered = await runDay(w, dir, 7);
+  assert.equal(recovered.stats.lastT, partial);
+  assert.equal(recovered.flows.result, 42_000);
+  assert.equal(recovered.flows.ready, true);
+  assert.deepEqual(await browserFlows(), recovered.flows);
+
+  w.fail.add('buybacks');
+  const buysDown = await runDay(w, dir, 8);
+  assert.equal(buysDown.stats.lastT, partial + DAY);
+  assert.equal(buysDown.stats.rateT, partial);
+  assert.equal(check(buysDown, 'rate').stale, true);
+  assert.equal(buysDown.stats.buy7, undefined);
+  assert.equal(buysDown.flows.missing, true);
+  assert.deepEqual(await browserFlows(), buysDown.flows);
 });
 
 test('an empty revenue reply on the very first run is still a failed read', async () => {
@@ -453,6 +503,31 @@ test('an unrelated burn cannot cancel a distribution from house wallets', async 
   const r = await runDay(w, dir, 1);
   assert.equal(check(r, 'houseOver').state, 'alert');
   assert.equal(r.history.at(-1).houseTransfers.burnedRaw, '0');
+});
+
+test('a failed OVER log scan retains pinned bankroll evidence without exposing extra browser data', async () => {
+  const w = makeWorld({ defaultBets: 1 }), dir = await tempDir();
+  const first = await runDay(w, dir);
+  assert.equal(first.history.at(-1).moneyBlocks, undefined);
+  w.fail.add('logs-base');
+  const down = await runDay(w, dir, 7);
+  const row = down.history.at(-1);
+  assert.equal(row.houseTransfers, null);
+  assert.equal(down.next.sources.houseTransfers.ok, false);
+  assert.equal(row.moneyAsOf, down.next.generatedAt);
+  assert.deepEqual(Object.keys(row.moneyBlocks).sort(), ['base', 'optimism']);
+  const reserve = down.next.flowReserves.to;
+  assert.equal(reserve.asOf, row.moneyAsOf);
+  for (const [chain, pin] of Object.entries(row.moneyBlocks)) {
+    assert.deepEqual(pin, { number: reserve.chains[chain].block, hash: reserve.chains[chain].hash });
+  }
+  const compact = JSON.parse(await readFile(path.join(dir, 'browser-history.json'), 'utf8'));
+  assert.equal(compact.at(-1).moneyBlocks, undefined);
+  assert.equal(compact.at(-1).moneyAsOf, row.moneyAsOf);
+  w.fail.add('pool-usdc');
+  const missing = await runDay(w, dir, 8);
+  assert.equal(missing.history.at(-1).moneyBlocks, undefined);
+  assert.equal(missing.history.at(-1).moneyAsOf, null);
 });
 
 
