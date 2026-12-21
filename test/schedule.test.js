@@ -167,3 +167,16 @@ test('the workflow asks for a start at least every two hours and reads only when
   // Both jobs work from the newest commit on the branch, not the one that was newest at the start.
   assert.equal(workflow.match(/ref: \$\{\{ github\.ref \}\}/g)?.length, 2);
 });
+
+test('a failed or timed-out weekly spend check warns before the daily data is committed', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/snapshot.yml', import.meta.url), 'utf8');
+  const steps = workflow.split('\n      - name: ');
+  const rounds = steps.findIndex(step => /^        id: rounds$/m.test(step));
+  assert.ok(rounds > 0, 'weekly spend step has an outcome');
+  assert.match(steps[rounds], /^        continue-on-error: true$/m);
+  assert.match(steps[rounds], /^        timeout-minutes: 2$/m);
+  assert.match(steps[rounds], /^        run: timeout --kill-after=5s 100s node scripts\/rounds\.mjs$/m);
+  assert.match(steps[rounds + 1], /^        if: \$\{\{ !cancelled\(\) && steps\.rounds\.outcome == 'failure' \}\}$/m);
+  assert.match(steps[rounds + 1], /echo ['"]?::warning::/);
+  assert.ok(steps.findIndex(step => step.startsWith('Commit data\n')) > rounds + 1);
+});

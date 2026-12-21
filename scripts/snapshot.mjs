@@ -54,14 +54,14 @@ const EXPLORER_ADDR = {
 
 const sleep = ms => ms > 0 ? new Promise(r => setTimeout(r, ms)) : Promise.resolve();
 
-async function getJSON(url, opts = {}, tries = 3) {
+async function getJSON(url, opts = {}, tries = 3, timeoutMs = 60_000) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
       const res = await ctx.fetch(url, {
         ...opts,
         headers: { 'user-agent': UA, accept: 'application/json', ...(opts.headers || {}) },
-        signal: AbortSignal.timeout(60_000)
+        signal: AbortSignal.timeout(timeoutMs)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
       return await res.json();
@@ -91,26 +91,28 @@ function checkSeries(name, rows, prevRows, now) {
 }
 
 // ---------- Onchain reads ----------
-async function rpcRaw(chain, method, params) {
+export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut } = {}) {
   if (ctx.rpc) return ctx.rpc(chain, method, params);
   let last, rangeError;
   const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : ctx.old ? [...(OLD_STATE[chain] || []), ...RPCS[chain]] : RPCS[chain];
   for (const url of new Set(urls)) {
+    if (timedOut?.has(url)) continue;
     try {
       const j = await getJSON(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-      }, ctx.old ? 1 : 2);
+      }, tries ?? (ctx.old ? 1 : 2), timeoutMs);
       if (j.error) throw new Error(j.error.message || 'RPC error');
       if (!j.result || j.result === '0x') throw new Error('empty RPC result');
       return j.result;
     } catch (e) {
       last = e;
+      if (e.name === 'TimeoutError') timedOut?.add(url);
       if (method === 'eth_getLogs' && /block.{0,24}(range|limit)|range|too many|too large|response size/i.test(e.message)) rangeError = e;
     }
   }
-  throw rangeError || last;
+  throw rangeError || last || new Error(`No responsive ${chain} RPC`);
 }
 const chains = Object.keys(OVER.tokens);
 const DEF = 6;   // the current definition of the history row's figures; see the row in main()

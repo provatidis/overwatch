@@ -161,7 +161,7 @@ h2 { font-size:30px; font-weight:400; letter-spacing:-.04em; line-height:1.16; m
 .flows-line strong { font-weight:600; }
 .flows-wait { margin:0; font-size:14px; line-height:1.55; color:var(--muted); }
 .flows table { max-width:620px; margin-top:8px; }
-.flows td:last-child { white-space:normal; }
+.flows td { white-space:normal; }
 .check-title { margin:3px 0 0; font-size:15px; }
 .check-title strong { font-weight:600; }
 .check-why { margin:6px 0 0; font-size:14px; line-height:1.5; }
@@ -289,4 +289,22 @@ td a { text-underline-offset:2px; }
 }
 @media (forced-colors:active) {
   .b-rev, .b-buy, .line, .dot, .area { forced-color-adjust:auto; }
+}
+
+/* The official round and Watch's UTC week share the same starting Monday. */
+#rounds { scroll-margin-top:16px; }
+.round-source { align-self:center; font-size:13px; }
+.round-summary { margin:10px 0 0; font-size:14px; line-height:1.55; }
+.round-latest { display:grid; grid-template-columns:1fr minmax(0, 1.65fr); align-items:center; gap:12px 24px; padding:16px 0; margin-top:16px; border-block:1px solid var(--line); }
+.round-latest h3 { margin:0; font-weight:600; font-size:18px; }
+.round-latest .sub { margin-top:4px; }
+.round-gap { margin:4px 0 0; font-size:14px; font-weight:600; }
+.round-gap.shortfall { color:var(--down); }
+.round-latest .table-wrap { margin-top:0; border-top:0; }
+.round-latest td.text { min-width:0; }
+.round-latest td:last-child { font-weight:600; }
+#rounds summary { max-width:100%; }
+@media (max-width:760px) {
+  .round-latest { grid-template-columns:minmax(0, 1fr); }
+  .round-latest :is(th,td) { padding:7px 3px; font-size:12px; }
 }

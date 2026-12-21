@@ -54,7 +54,7 @@ jobs:
     # missed one can leave the date without a reading for good.
     if: ${{ !cancelled() && needs.due.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     permissions:
       contents: write
       issues: write
@@ -78,6 +78,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional: a free key from dev.blockscout.com for holder lists on every chain.
           BLOCKSCOUT_API_KEY: ${{ secrets.BLOCKSCOUT_API_KEY }}
+
+      # Supplemental figures only. A delayed Monday split must not block publication.
+      - name: Verify round buybacks against closed UTC days
+        id: rounds
+        continue-on-error: true
+        timeout-minutes: 2
+        run: timeout --kill-after=5s 100s node scripts/rounds.mjs
+
+      - name: Warn if the weekly comparison stopped early
+        if: ${{ !cancelled() && steps.rounds.outcome == 'failure' }}
+        run: echo "::warning::Weekly buyback checks failed or timed out. Saved cutoffs are retained. The next daily run will resume."
 
       - name: Commit data
         run: |
