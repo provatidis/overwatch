@@ -582,21 +582,30 @@ function renderRounds(result) {
     el('p', 'sub', 'No verified weekly comparison is available.', panel);
     return;
   }
-  const { rows, counted, short, missing, observedAt } = result;
+  const { rows, counted, short, missing, observedAt, disagreements } = result;
   const r = rows[0];
   const summary = el('p', 'round-summary', null, panel);
   if (counted) {
     el('strong', null, `${short} of ${counted}`, summary);
     summary.append(' rounds fell short of covering buybacks. ');
   }
-  if (counted + missing < rows.length) {
-    const n = rows.length - counted - missing;
-    summary.append(`${n} ${n === 1 ? 'round has' : 'rounds have'} zero or unverified spend and ${n === 1 ? 'is' : 'are'} excluded. `);
+  const disputed = new Set(disagreements.flatMap(d => d.weeks));
+  const pending = rows.filter(row => row.revenue != null && row.cover == null && !disputed.has(row.week)).length;
+  if (pending) {
+    summary.append(`${pending} ${pending === 1 ? 'round is' : 'rounds are'} excluded because spend is zero or incomplete. `);
   }
   summary.append(`Dashboard checked ${fmtDate(observedAt)}.`);
   if (missing > 0) el('p', 'sub', missing === 1
     ? `Round ${r.week} is excluded until Overtime’s result is verified.`
     : `The latest ${missing} rounds are excluded until Overtime’s results are verified.`, panel);
+
+  for (const { cutoff, feedUsd, chainUsd, weeks } of disagreements) {
+    const affected = weeks.length === 1 ? `Round ${weeks[0]} is` : `Rounds ${weeks.join(' and ')} are`;
+    const figures = Math.round(chainUsd) === feedUsd
+      ? 'The daily total matches, but the split between Optimism and Base needs a recheck.'
+      : `Optimism and Base receipts show ${chainUsd.toLocaleString('en-GB', { maximumFractionDigits: 6 })} USDC. DefiLlama reported ${dollars(feedUsd)}.`;
+    el('p', 'stale-note', `${affected} excluded pending a buyback check for ${fmtDate(cutoff)}. ${figures}`, panel);
+  }
 
   const latest = el('div', 'round-latest', null, panel);
   const title = el('div', null, null, latest);
@@ -605,7 +614,7 @@ function renderRounds(result) {
   el('p', 'sub', `${start.slice(-4) === end.slice(-4) ? start.slice(0, -5) : start} – ${end}`, title);
   const gap = ok(r.revenue) && ok(r.buybacks) ? r.revenue - r.buybacks : null;
   const comment = r.revenue == null ? 'Awaiting Overtime revenue'
-    : r.buybacks == null ? 'Awaiting verified buyback spend' : r.buybacks === 0 ? 'No buybacks'
+    : r.buybacks == null ? 'Awaiting buyback check' : r.buybacks === 0 ? 'No buybacks'
     : gap < 0 ? `${dollars(-gap)} short` : gap === 0 ? 'Exactly covered' : `${dollars(gap)} left after buybacks`;
   el('p', 'round-gap' + (r.buybacks > 0 && ok(gap) && gap < 0 ? ' shortfall' : ''), comment, title);
   const wrap = el('div', 'table-wrap', null, latest);
@@ -614,7 +623,7 @@ function renderRounds(result) {
     ['Watch · 00:00:00', dollars(r.utcRevenue), dollars(r.utcBuybacks), coverRatio(r.utcBuybacks > 0 && ok(r.utcRevenue) ? r.utcRevenue / r.utcBuybacks : null)]
   ], { text: [0] });
 
-  el('p', 'fine', 'Both weeks start on Monday, in UTC. Overtime uses its liquidity pool round and includes sportsbook fees. OVER Watch uses seven full days of DefiLlama results, after free-bet winnings and tracked referral fees. Buybacks follow each window’s cutoff. Only the rolling 90-day result sets the grade.', panel);
+  el('p', 'fine', 'Both weeks start on Monday, in UTC. Overtime uses its liquidity pool round and includes sportsbook fees. OVER Watch uses seven full days of DefiLlama results, after free-bet winnings and tracked referral fees. Buybacks use DefiLlama’s totals across chains for full days and Optimism and Base receipts to split Mondays. Only the rolling 90-day result sets the grade.', panel);
   const details = el('details', null, null, panel);
   el('summary', null, `Compare all ${rows.length} closed rounds`, details);
   const history = el('div', 'table-wrap', null, details);
@@ -627,7 +636,7 @@ function renderRounds(result) {
       dollars(row.utcRevenue), dollars(row.utcBuybacks),
       coverRatio(row.utcBuybacks > 0 && ok(row.utcRevenue) ? row.utcRevenue / row.utcBuybacks : null)
     ]), { text: [1] });
-  el('p', 'fine', 'Buyback spending uses DefiLlama for full UTC days and SafeBox executions to split Mondays at 15:08:31 UTC. A dash means the reading is incomplete or there were no buybacks to cover.', details);
+  el('p', 'fine', 'We check each Monday against DefiLlama’s full day before splitting it at 15:08:31 UTC. A dash means the reading is incomplete or there were no buybacks to cover.', details);
 }
 
 function renderSupply() {

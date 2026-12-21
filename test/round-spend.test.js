@@ -5,7 +5,7 @@ import { BUYBACK_TOPIC } from '../lib/house-transfers.js';
 import { collectRoundSpend } from '../lib/round-spend.js';
 
 const DAY = 86_400, WEEK = 7 * DAY;
-const monday = Date.UTC(2026, 11, 7) / 1000, hour = 15 * 3600 + 8 * 60;
+const monday = Date.UTC(2026, 11, 7) / 1000, hour = 15 * 3600 + 8 * 60 + 31;
 const first = monday + hour, middle = first + WEEK, last = middle + WEEK;
 const chains = ['optimism', 'base'];
 const hex = n => '0x' + n.toString(16);
@@ -104,8 +104,21 @@ test('reuses verified boundary splits, retains prior verified dates, and detects
   const revised = await collectRoundSpend({ ...f, cache: prior.cache });
   assert.equal(revised.spend[0].usd, prior.spend[0].usd);
   assert.equal(revised.spend[1].usd, null);
-  assert.match(revised.errors.join(' '), /disagrees/);
-  assert.equal(revised.cache[last], undefined);
+  assert.deepEqual(revised.disagreements, [{ cutoff: last, feedUsd: 205.000001, chainUsd: 204.000001 }]);
+  assert.deepEqual(revised.cache[last].disagrees, { feedMicros: 205000001, checkedAt: f.asOf });
+  assert.deepEqual(revised.cache[last].base, prior.cache[last].base);
+  f.requests.length = 0;
+  const waiting = await collectRoundSpend({ ...f, cache: revised.cache, asOf: f.asOf + DAY });
+  assert.deepEqual(waiting.disagreements, revised.disagreements);
+  assert.equal(f.requests.length, 0);
+  const retry = await collectRoundSpend({ ...f, cache: revised.cache, asOf: f.asOf + WEEK });
+  assert.ok(f.requests.length);
+  assert.equal(retry.cache[last].disagrees.checkedAt, f.asOf + WEEK);
+  f.buybacks[14][1] -= 1;
+  const corrected = await collectRoundSpend({ ...f, cache: revised.cache });
+  assert.deepEqual(corrected.disagreements, []);
+  assert.deepEqual(corrected.spend, prior.spend);
+  assert.deepEqual(corrected.cache, prior.cache);
 });
 
 test('an unfinished UTC day or a missing inner day cannot produce a round spend', async () => {
@@ -145,6 +158,73 @@ test('missing logs, repeated logs, malformed spent amounts and an unfinalized cl
     breakDay(f);
     const result = await collectRoundSpend(f);
     assert.equal(result.spend[1].usd, null);
-    assert.ok(result.errors.length);
+    assert.ok(result.errors.length || result.disagreements.length);
   }
+});
+
+test('round once at the feed precision and allocate exact execution amounts on both sides', async () => {
+  for (const [extra, dollars] of [[499999, 172], [500000, 173], [999999, 173]]) {
+    const f = fixture({ noBase: true });
+    const after = f.logs.optimism[3];
+    after.data = '0x' + word(65_000_000 + extra) + word(1);
+    f.buybacks[7][1] = dollars;
+    f.breakdown[1][1]['OP Mainnet'].Overtime = dollars;
+    const r = await collectRoundSpend(f);
+    assert.deepEqual(r.errors, []);
+    assert.deepEqual(r.disagreements, []);
+    assert.deepEqual(r.cache[middle].optimism, [107_000_000, 65_000_000 + extra]);
+    assert.deepEqual(r.spend.map(s => s.usd), [1972, 1979 + extra / 1e6]);
+    const replay = await collectRoundSpend({ ...f, rpc: undefined, cache: r.cache });
+    assert.deepEqual(replay.spend, r.spend);
+  }
+});
+
+test('a whole dollar beyond the receipts is a disagreement, including a third-chain total', async () => {
+  const f = fixture({ noBase: true });
+  f.buybacks[7][1]++;
+  f.breakdown[1][1].Arbitrum.Overtime = 1;
+  const r = await collectRoundSpend(f);
+  assert.deepEqual(r.disagreements, [{ cutoff: middle, chainUsd: 172, feedUsd: 173 }]);
+  assert.deepEqual(r.spend.map(s => s.usd), [null, null]);
+  assert.ok(f.requests.some(r => r.chain === 'base' && r.method === 'eth_getLogs'));
+  assert.ok(r.cache[middle].disagrees);
+  const replay = await collectRoundSpend({ ...f, rpc: undefined, breakdown: [], cache: r.cache });
+  assert.deepEqual(replay.disagreements, r.disagreements);
+  assert.deepEqual(replay.spend, r.spend);
+});
+
+test('a per-chain disagreement survives cache-only replay even when the aggregate matches', async () => {
+  const f = fixture();
+  f.breakdown[1][1]['OP Mainnet'].Overtime -= 10;
+  f.breakdown[1][1].Base.Overtime += 10;
+  const r = await collectRoundSpend(f);
+  assert.equal(r.disagreements[0].feedUsd, r.disagreements[0].chainUsd);
+  const replay = await collectRoundSpend({ ...f, rpc: undefined, cache: r.cache, breakdown: [] });
+  assert.deepEqual(replay.spend.map(s => s.usd), [null, null]);
+  assert.deepEqual(replay.errors, []);
+  const due = { ...f, asOf: f.asOf + WEEK, cache: r.cache };
+  const missing = await collectRoundSpend({ ...due, breakdown: [] });
+  assert.deepEqual(missing.disagreements, r.disagreements);
+  assert.match(missing.errors.join(' '), /Missing chain breakdown/);
+  const resolved = await collectRoundSpend({ ...due, breakdown: fixture().breakdown });
+  assert.deepEqual(resolved.disagreements, []);
+  assert.ok(resolved.spend.every(s => s.usd > 0));
+});
+
+test('temporary errors on an old date preserve the newest week and retry only the missing cutoff', async () => {
+  const f = fixture({ noBase: true });
+  const rpc = (chain, method, params) => {
+    if (method === 'eth_getLogs' && Number(params[0].fromBlock) === DAY / 2) throw new Error('RPC offline');
+    return f.rpc(chain, method, params);
+  };
+  const checkpoints = [];
+  const r = await collectRoundSpend({ ...f, rpc, onBoundary: cache => checkpoints.push(Object.keys(cache).map(Number)) });
+  assert.deepEqual(checkpoints, [[last], [middle, last]]);
+  assert.deepEqual(r.spend.map(s => s.usd), [null, 1979]);
+  assert.match(r.errors.join(' '), /RPC offline/);
+  assert.deepEqual(r.disagreements, []);
+  f.requests.length = 0;
+  const retry = await collectRoundSpend({ ...f, cache: r.cache });
+  assert.equal(f.requests.filter(x => x.method === 'eth_getLogs').length, 1);
+  assert.deepEqual(retry.spend.map(s => s.usd), [1972, 1979]);
 });

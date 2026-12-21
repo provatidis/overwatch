@@ -1,6 +1,6 @@
 // Optional context only. A dashboard or provider outage must never block the
 // daily snapshot, change thesis alerts or trigger repeated whole-site updates.
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { rpcRaw } from './snapshot.mjs';
 import { closedRounds, roundWindow, roundDates, lastClosed, ROUND_COUNT } from '../lib/rounds.js';
@@ -40,7 +40,22 @@ export function serialize({ observedAt, weeks, cache }) {
   return `{\n  "observedAt": ${observedAt},\n  "weeks": [\n${rows.join(',\n')}\n  ],\n  "cache": {\n${days.join(',\n')}\n  }\n}\n`;
 }
 
-export async function updateRounds({ saved, reading, snapshot, blocks, rpc, breakdown, now }) {
+// Stage outside data/ so a hard stop can never publish a partial JSON file
+// via the workflow's git add data. Rename is atomic within this checkout.
+export async function saveRounds(file, record) {
+  const temp = new URL('../.rounds-' + process.pid + '.tmp', file);
+  await writeFile(temp, serialize(record));
+  await rename(temp, file);
+}
+
+// Leave time for a fallback inside the weekly step's 100-second limit.
+// A stalled provider gets another chance on the next run.
+export function roundRpc() {
+  const policy = { tries: 1, timeoutMs: 8_000, timedOut: new Set() };
+  return (chain, method, params) => rpcRaw(chain, method, params, policy);
+}
+
+export async function updateRounds({ saved, reading, snapshot, blocks, rpc, breakdown, now, checkpoint }) {
   const record = reading ?? saved;
   const rounds = roundWindow(record, now);
   if (reading && reading.observedAt < saved.observedAt) throw new Error('Older dashboard reading');
@@ -52,11 +67,15 @@ export async function updateRounds({ saved, reading, snapshot, blocks, rpc, brea
   const bounds = new Set(rounds.flatMap(r => [String(r.start), String(r.end)]));
   const cache = Object.fromEntries(Object.entries(saved.cache || {}).filter(([t]) => bounds.has(t)));
   const input = { rounds: complete, asOf: snapshot.generatedAt, buybacks: snapshot.buybacks, blocks, cache };
+  const withCache = cache => ({ observedAt: record.observedAt, weeks: record.weeks, cache });
   let result = await collectRoundSpend(input);
   if (result.errors.length) {
-    result = await collectRoundSpend({ ...input, rpc, breakdown: await breakdown() });
+    result = await collectRoundSpend({
+      ...input, rpc, breakdown: await breakdown(),
+      onBoundary: checkpoint && (splits => checkpoint(withCache({ ...splits })))
+    });
   }
-  return { record: { observedAt: record.observedAt, weeks: record.weeks, cache: result.cache }, errors: result.errors };
+  return { record: withCache(result.cache), errors: result.errors, disagreements: result.disagreements };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -76,10 +95,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!res.ok) throw new Error(`Buyback breakdown HTTP ${res.status}`);
     return (await res.json()).totalDataChartBreakdown;
   };
-  const { record, errors } = await updateRounds({
-    saved, reading, snapshot, blocks, rpc: rpcRaw, breakdown, now
+  const save = record => saveRounds(file('rounds'), record);
+  const { record, errors, disagreements } = await updateRounds({
+    saved, reading, snapshot, blocks, rpc: roundRpc(), breakdown, now, checkpoint: save
   });
-  await writeFile(file('rounds'), serialize(record));
+  await save(record);
   console.log(`Dashboard through round ${record.weeks.at(-1)[0]}, read ${new Date(record.observedAt * 1000).toISOString()}`);
+  for (const { cutoff, feedUsd, chainUsd } of disagreements) {
+    const date = new Date(cutoff * 1000).toISOString().slice(0, 10);
+    const reason = Math.round(chainUsd) === feedUsd
+      ? 'The chain breakdown needs a recheck.'
+      : `SafeBoxes ${chainUsd} USDC, DefiLlama $${feedUsd}.`;
+    console.warn(`::warning::${date} buybacks disagree. ${reason} Affected rounds excluded pending recheck.`);
+  }
   if (errors.length) console.warn('::warning::Incomplete round spend. Will retry at the next daily reading.', errors);
 }

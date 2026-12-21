@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readScreen, importScreens, updateRounds } from '../scripts/rounds.mjs';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readScreen, importScreens, roundRpc, saveRounds, updateRounds } from '../scripts/rounds.mjs';
 import { closedRounds, compareRounds, lastClosed, roundDates } from '../lib/rounds.js';
 
 const day = 86400;
@@ -114,4 +118,74 @@ test('missing official results age out of the window without replacing the Watch
   const overdue = await compareRounds(record, snapshot, now + 19 * 7 * day);
   assert.deepEqual([overdue.rows.length, overdue.counted, overdue.missing], [18, 0, 18]);
   assert.ok(overdue.rows.every(row => row.revenue == null && row.cover == null));
+});
+
+test('one disputed Monday explains both excluded rounds and leaves UTC totals intact', async () => {
+  const saved = structuredClone(record), cutoff = roundDates(134).start;
+  saved.cache[cutoff].optimism[0] -= 132e6;
+  saved.cache[cutoff].disagrees = { feedMicros: 2400e6, checkedAt: now };
+  const result = await updateRounds({ saved, snapshot, now, breakdown: () => assert.fail('cached dispute') });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.record, saved);
+  const view = await compareRounds(result.record, snapshot, now);
+  assert.deepEqual(view.disagreements, [{ cutoff, feedUsd: 2400, chainUsd: 2268, weeks: [133, 134] }]);
+  assert.deepEqual([view.short, view.counted, view.missing], [0, 16, 0]);
+  assert.ok(view.rows.slice(0, 2).every(r => r.buybacks === null && r.cover === null));
+  assert.equal(view.rows[0].utcBuybacks, 16400);
+});
+
+test('the weekly reader falls back immediately and skips a stalled provider for this run only', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url);
+    if (calls.length === 1) throw new DOMException('Request expired', 'TimeoutError');
+    return Response.json({ result: [] });
+  });
+  const rpc = roundRpc(), args = ['optimism', 'eth_getLogs', [{}]];
+  assert.deepEqual(await rpc(...args), []);
+  assert.equal(calls.length, 2);
+  assert.notEqual(calls[0], calls[1]);
+  await rpc(...args);
+  assert.equal(calls[2], calls[1]);
+  await roundRpc()(...args);
+  assert.equal(calls[3], calls[0]);
+});
+
+test('a stopped job keeps its latest split on disk and resumes with the older Monday', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'rounds-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, 'data'));
+  const file = pathToFileURL(join(dir, 'data', 'rounds.json'));
+  const saved = structuredClone(record);
+  const latest = roundDates(134).end, oldest = roundDates(117).start;
+  delete saved.cache[oldest];
+  delete saved.cache[latest];
+  await saveRounds(file, saved);
+  // Empty log responses disagree with the feed. A successful read of both
+  // chains should be saved immediately, even when it cannot supply a grade.
+  const head = { number: now, timestamp: now }, days = new Set();
+  const input = {
+    snapshot, now, blocks: { optimism: head, base: head }, breakdown: async () => [],
+    rpc: async (chain, method, params) => {
+      if (method === 'eth_getBlockByNumber') return { number: params[0], timestamp: params[0] };
+      assert.equal(method, 'eth_getLogs');
+      days.add(Math.floor(Number(params[0].fromBlock) / day));
+      return [];
+    }
+  };
+  await assert.rejects(updateRounds({ ...input, saved, checkpoint: async progress => {
+    await saveRounds(file, progress);
+    throw new Error('simulated interruption');
+  } }), /simulated interruption/);
+  assert.deepEqual([...days], [Math.floor(latest / day)]);
+  const progress = JSON.parse(await readFile(file, 'utf8'));
+  assert.equal(progress.cache[latest].disagrees.feedMicros, 2400e6);
+  assert.equal(progress.cache[oldest], undefined);
+  assert.equal(Object.keys(progress.cache).length, 18);
+  days.clear();
+  const resumed = await updateRounds({ ...input, saved: progress });
+  assert.deepEqual([...days], [Math.floor(oldest / day)]);
+  assert.deepEqual(resumed.errors, []);
+  assert.equal(resumed.disagreements.length, 2);
+  assert.equal(Object.keys(resumed.record.cache).length, 19);
 });
