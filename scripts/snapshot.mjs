@@ -94,8 +94,7 @@ function checkSeries(name, rows, prevRows, now) {
 }
 
 // ---------- Onchain reads ----------
-export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut, archive } = {}) {
-  if (ctx.rpc) return ctx.rpc(chain, method, params);
+export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut, archive, decode } = {}) {
   let last, rangeError;
   const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : (ctx.old || archive) ? [...(OLD_STATE[chain] || []), ...RPCS[chain]] : RPCS[chain];
   for (const url of new Set(urls)) {
@@ -108,7 +107,9 @@ export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut
       }, tries ?? (ctx.old ? 1 : 2), timeoutMs);
       if (j.error) throw new Error(j.error.message || 'RPC error');
       if (!j.result || j.result === '0x') throw new Error('empty RPC result');
-      return j.result;
+      // Validation belongs here so a successful but unusable response
+      // still gives the next provider a chance.
+      return decode ? decode(j.result) : j.result;
     } catch (e) {
       last = e;
       if (e.name === 'TimeoutError') timedOut?.add(url);
@@ -119,22 +120,42 @@ export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut
 }
 const chains = Object.keys(OVER.tokens);
 const DEF = 6;   // the current definition of the history row's figures; see the row in main()
-const blockTag = chain => ctx.blocks?.[chain] ? '0x' + ctx.blocks[chain].number.toString(16) : 'latest';
+function blockTag(chain) {
+  const number = ctx.blocks?.[chain]?.number;
+  if (!Number.isSafeInteger(number) || number < 0) throw new Error(chain + ': no verified block');
+  return '0x' + number.toString(16);
+}
 
-async function readHeader(chain, tag, rpc = rpcRaw) {
-  const b = await rpc(chain, 'eth_getBlockByNumber', [tag, false]);
+function parseHeader(chain, b) {
   if (!/^0x[0-9a-f]+$/i.test(b?.number) || !/^0x[0-9a-f]{64}$/i.test(b.hash) || !/^0x[0-9a-f]+$/i.test(b.timestamp)) {
     throw new Error(`${chain}: incomplete block header`);
   }
-  return { number: Number(BigInt(b.number)), hash: b.hash.toLowerCase(), timestamp: Number(BigInt(b.timestamp)) };
+  const number = Number(b.number), timestamp = Number(b.timestamp);
+  if (!Number.isSafeInteger(number) || !Number.isSafeInteger(timestamp) || /^0x0+$/.test(b.hash)) {
+    throw new Error(chain + ': invalid block header');
+  }
+  return { number, hash: b.hash.toLowerCase(), timestamp };
+}
+async function readHeader(chain, tag, rpc = rpcRaw) {
+  return parseHeader(chain, await rpc(chain, 'eth_getBlockByNumber', [tag, false]));
 }
 async function finalizedBlocks(now) {
-  const entries = await Promise.all(chains.map(async chain => {
-    const header = await readHeader(chain, 'finalized');
-    if (now - header.timestamp > 3600 || header.timestamp > now + 60) throw new Error(`${chain}: outdated finalized block`);
+  const entries = await Promise.allSettled(chains.map(async chain => {
+    const header = await rpcRaw(chain, 'eth_getBlockByNumber', ['finalized', false], {
+      tries: 1, timeoutMs: 10000,
+      decode(raw) {
+        const block = parseHeader(chain, raw);
+        if (now - block.timestamp > 3600 || block.timestamp > now + 60) {
+          throw new Error('outdated finalized block');
+        }
+        return block;
+      }
+    });
     return [chain, header];
   }));
-  return Object.fromEntries(entries);
+  const failures = entries.flatMap((e, i) => e.status === 'rejected' ? [chains[i] + ': ' + e.reason.message] : []);
+  if (failures.length) throw new Error(failures.join(', '));
+  return Object.fromEntries(entries.map(e => e.value));
 }
 const ethCall = async (chain, to, data) => BigInt(await rpcRaw(chain, 'eth_call', [{ to, data }, blockTag(chain)]));
 const storageAt = async (chain, address, slot) => BigInt(await rpcRaw(chain, 'eth_getStorageAt', [address, slot, blockTag(chain)]));
@@ -939,6 +960,9 @@ async function main(now, OUT) {
   }
 
   ctx.blocks = await step('finalized block boundaries', () => finalizedBlocks(now));
+  // Cross-chain totals require the full set of verified heights. Leave
+  // unrelated feeds running, and let settle() mark cached balances stale.
+  const chainStep = (name, fn) => ctx.blocks ? step(name, fn) : null;
   const series = (name, url, prevRows) => step(name, async () => {
     const points = dailySeries(await getJSON(url));
     const rows = checkSeries(name, points.map(p => [p.t, Math.round(p.v)]), prevRows, now);
@@ -957,9 +981,9 @@ async function main(now, OUT) {
     step('price', priceSnapshot),
     step('liquidity', liquiditySnapshot),
     step('governance', governanceSnapshot),
-    step('betting pools', poolSnapshot),
-    step('buyback inventory', buybackInventorySnapshot),
-    step('THALES swap contracts', swapSnapshot)
+    chainStep('betting pools', poolSnapshot),
+    chainStep('buyback inventory', buybackInventorySnapshot),
+    chainStep('THALES swap contracts', swapSnapshot)
   ]);
 
   // Each source is either fresh today or carried over from the last good snapshot with its own
@@ -986,16 +1010,16 @@ async function main(now, OUT) {
   let priceData = price;
   if (priceData && !(priceData.mcap > 0) && treJ && Number(treJ.mcap) > 0) priceData.mcap = Number(treJ.mcap);
   priceData = settle('price', priceData, prev && prev.price);
-  const supplyFresh = await step('supply', supplySnapshot);
-  const overPools = settle('overPools', await step('OVER pools', overPoolSnapshot), prev && prev.overPools);
-  const capital = await step('betting money', capitalSnapshot);
+  const supplyFresh = await chainStep('supply', supplySnapshot);
+  const overPools = settle('overPools', await chainStep('OVER pools', overPoolSnapshot), prev && prev.overPools);
+  const capital = await chainStep('betting money', capitalSnapshot);
   const bettingFresh = summarizeCapital(capital);
   if (capital && !bettingFresh) ctx.errors.push('betting money: not every pool was read in full');
   const betting = settle('betting', bettingFresh, prev && prev.betting);
-  const contractsFresh = await step('pool contracts', contractWatch);
+  const contractsFresh = await chainStep('pool contracts', contractWatch);
   const contracts = settle('contracts', contractsFresh ? carryContracts(prev && prev.contracts, contractsFresh, now) : null, prev && prev.contracts);
-  const admin = settle('admin', contracts ? await step('admin multisigs', () => adminSnapshot(contracts)) : null, prev && prev.admin);
-  const [houseFresh, majorsFresh] = await Promise.all([step('house money', houseSnapshot), step('ETH and BTC prices', majorPrices)]);
+  const admin = settle('admin', contracts ? await chainStep('admin multisigs', () => adminSnapshot(contracts)) : null, prev && prev.admin);
+  const [houseFresh, majorsFresh] = await Promise.all([chainStep('house money', houseSnapshot), step('ETH and BTC prices', majorPrices)]);
   const house = settle('house', houseFresh, prev && prev.house);
   const majors = settle('majors', majorsFresh, prev && prev.majors);
   // The house's own OVER isn't free float: the treasury wallets, Overtime's admin multisigs, its
@@ -1113,14 +1137,19 @@ async function main(now, OUT) {
   const owned = transferFresh && fresh('admin') ? await step('recipient owners', () => recipientControl(transferFresh.events, admin, control)) : null;
   if (owned && owned.length) row.houseOwned = owned;
   const i = history.findIndex(h => h.date === date);
-  if (i >= 0) history[i] = row; else history.push(row);
+  // Keep the entire earlier observation together on a failed intraday
+  // refresh. Never attach an old transfer checkpoint to new balances.
+  const keepPrior = !ctx.blocks && i >= 0 && (history[i].houseTransfers || history[i].moneyBlocks);
+  if (i < 0) history.push(row);
+  else if (!keepPrior) history[i] = row;
   history.sort((a, b) => a.date.localeCompare(b.date));
 
   // Checks run on exactly what gets published (fresh or carried over), on completed days only.
   const rev = snapshotDays(revRows, sources.revenue, now);
   const buy = snapshotDays(buyRows, sources.buybacks, now);
   const readings = readingsFromHistory(history);
-  const stats = computeStats({ rev, buy, treasury: treasuryRows ? treasuryRows.map(([t, stable]) => ({ t, stable })) : null, readings, overReadings: overReadingsFromHistory(history) });
+  const stats = computeStats({ rev, buy, treasury: treasuryRows ? treasuryRows.map(([t, stable]) => ({ t, stable })) : null, readings,
+    overReadings: keepPrior ? [] : overReadingsFromHistory(history) });
   const checks = computeChecks(stats).map(c => ({ ...c, stale: c.sources.some(n => !sources[n] || !sources[n].ok) }));
   row.checks = Object.fromEntries(checks.map(c => [c.id, c.stale ? `${c.state} (stale)` : c.state]));
   const flows = computeFlows(readings, rev, buy);
