@@ -132,6 +132,28 @@ test('one disputed Monday explains both excluded rounds and leaves UTC totals in
   assert.deepEqual([view.short, view.counted, view.missing], [0, 16, 0]);
   assert.ok(view.rows.slice(0, 2).every(r => r.buybacks === null && r.cover === null));
   assert.equal(view.rows[0].utcBuybacks, 16400);
+  assert.equal(view.contractsFirst, false);
+  assert.equal(view.pending, 0, 'disagreements have their own feed warning');
+});
+
+test('a stale feed leaves verified contract rounds in the headline and only incomplete spending pending', async () => {
+  const saved = structuredClone(record), data = structuredClone(snapshot);
+  saved.receipts = {};
+  for (const [t, usd] of data.buybacks) {
+    const boundary = t + roundDates(134).start % day;
+    const split = saved.cache[boundary] ?? { version: 1, optimism: [0, usd * 1e6], base: [0, 0] };
+    saved.receipts[t] = { ...split, cutoff: saved.cache[boundary] ? boundary : t, checkedAt: now, feedMicros: usd * 1e6 };
+  }
+  delete saved.receipts[monday + 5 * day];
+  data.sources.buybacks.ok = false;
+  const result = await compareRounds(saved, data, now);
+  assert.equal(result.contractsFirst, true);
+  assert.equal(result.counted, 0);
+  assert.equal(result.onchainCount, 17);
+  assert.equal(result.pending, 1);
+  const next = await compareRounds(saved, data, now + 7 * day);
+  assert.equal(next.missing, 1);
+  assert.equal(next.pending, 1, 'a missing revenue warning does not also count as missing spend');
 });
 
 test('a disputed Friday keeps both spend figures and excludes only its round from the coverage count', async () => {
@@ -155,6 +177,7 @@ test('a disputed Friday keeps both spend figures and excludes only its round fro
   assert.deepEqual(after.receiptDifferences, [{ day: friday, feedUsd: 2332, chainUsd: 2200, weeks: [week] }]);
   assert.equal(after.counted, 17);
   assert.equal(after.onchainCount, 1);
+  assert.equal(after.pending, 17, 'feed coverage does not hide missing contract readings');
   assert.equal(after.onchainShort, Number(r.revenue < r.receiptBuybacks));
   assert.equal(r.checkedDays, 8);
   assert.equal(r.receiptBuybacks, feedRow.buybacks - 132);

@@ -614,7 +614,7 @@ function renderRounds(result) {
     el('p', 'sub', 'No verified weekly comparison is available.', panel);
     return;
   }
-  const { rows, counted, short, missing, observedAt, disagreements, receiptDifferences } = result;
+  const { rows, counted, short, missing, observedAt, disagreements, receiptDifferences, contractsFirst, pending } = result;
   const r = rows[0];
   const summary = el('p', 'round-summary', null, panel);
   if (result.onchainCount) {
@@ -625,9 +625,9 @@ function renderRounds(result) {
     summary.append(' comparable rounds fell short using reported buybacks. ');
   }
   const disputed = new Set([...disagreements, ...receiptDifferences].flatMap(d => d.weeks));
-  const pending = rows.filter(row => row.revenue != null && row.cover == null && !disputed.has(row.week)).length;
   if (pending) {
-    summary.append(`${pending} ${pending === 1 ? 'round is' : 'rounds are'} excluded because spend is zero or incomplete. `);
+    const scope = contractsFirst ? 'contract' : 'feed';
+    summary.append(`${pending} ${pending === 1 ? 'round is' : 'rounds are'} excluded from the ${scope} comparison because spend is zero or incomplete. `);
   }
   summary.append(`Dashboard checked ${fmtDate(observedAt)}.`);
   const verified = rows.filter(row => row.checkedDays === row.totalDays).length;
@@ -647,13 +647,13 @@ function renderRounds(result) {
     const figures = Math.round(chainUsd) === feedUsd
       ? 'The daily total matches, but the split between Optimism and Base needs a recheck.'
       : `Optimism and Base receipts show ${chainUsd.toLocaleString('en-GB', { maximumFractionDigits: 6 })} USDC. DefiLlama reported ${dollars(feedUsd)}.`;
-    el('p', 'stale-note', `${affected} excluded pending a buyback check for ${fmtDate(cutoff)}. ${figures}`, panel);
+    el('p', 'stale-note', `${affected} excluded from the feed comparison pending a buyback check for ${fmtDate(cutoff)}. ${figures}`, panel);
   }
   if (receiptDifferences.length) {
     const detail = el('details', 'receipt-details', null, panel);
     const n = receiptDifferences.length;
     el('summary', null, `DefiLlama and contract amounts differ on ${n} ${n === 1 ? 'date' : 'dates'}`, detail);
-    el('p', 'fine', 'The contract comparison includes these dates. The separate feed comparison excludes affected rounds.', detail);
+    el('p', 'fine', 'The feed comparison excludes affected rounds. Rounds with complete contract readings and positive spend still count in the contract comparison once revenue is published.', detail);
     table(el('div', 'table-wrap', null, detail), ['UTC day', 'Round', 'Feed', 'Contracts'],
       receiptDifferences.map(d => [fmtDate(d.day), d.weeks.join(', '), dollars(d.feedUsd), dollars(d.chainUsd)]));
   }

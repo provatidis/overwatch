@@ -14,7 +14,7 @@ export function readScreen(text, week) {
   const page = text.replace(/\s+/g, ' ');
   if (!/Monday 15:08 UTC to the next Monday/i.test(page)) throw new Error('Dashboard cutoff changed');
   const section = page.split(title)[1]?.split(/All products|Week [0-9]+ ·/i)[0];
-  const value = section?.match(/Week volume.*?Active users.*?New users.*?Revenue\s*([−-]?)\$([0-9]{1,3}(?:,[0-9]{3})*)(?= |$)/i);
+  const value = section?.match(/Week volume.*?Active users.*?New users.*?Revenue\s*(?:ě\s*)?([−-]?)\$([0-9]{1,3}(?:,[0-9]{3})*)(?= |$)/i);
   if (!value || /in progress/i.test(section)) throw new Error(`Missing or open round ${week}`);
   return [week, (value[1] ? -1 : 1) * Number(value[2].replaceAll(',', ''))];
 }
