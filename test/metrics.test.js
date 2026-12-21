@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAY, completeDays, aggregate, parseTreasury, computeStats, computeChecks, computeFlows,
+  DAY, completeDays, snapshotDays, aggregate, parseTreasury, computeStats, computeChecks, computeFlows,
   readingsFromHistory, overReadingsFromHistory, voterGroup, FIRST_COMPARABLE
 } from '../lib/metrics.js';
 import { houseEvidenceMarkdown } from '../lib/house-evidence.js';
@@ -16,6 +16,14 @@ test('completeDays drops the day still in progress', () => {
   const s = series(day(2026, 11, 18), day(2026, 11, 20), 1);
   const now = day(2026, 11, 20) + 4 * 3600;
   assert.deepEqual(completeDays(s, now).map(p => p.t), [day(2026, 11, 18), day(2026, 11, 19)]);
+});
+
+test('cached daily figures require a valid source time no later than their snapshot', () => {
+  const rows = [[DAY, 0], [2 * DAY, 25]];
+  assert.deepEqual(snapshotDays(rows, { ok: false, asOf: 2 * DAY }, 3 * DAY), [{ t: DAY, v: 0 }]);
+  for (const source of [undefined, { asOf: null }, { asOf: 4 * DAY }]) {
+    assert.equal(snapshotDays(rows, source, 3 * DAY), null);
+  }
 });
 
 test('aggregate marks periods that are still running or start mid-way', () => {

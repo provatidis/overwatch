@@ -89,11 +89,15 @@ The reconciliation shows up to 30 days once there are two comparable balance rea
 
 Balances are sampled during the day, at each chain’s block. DefiLlama’s complete days run from midnight UTC on the first date up to midnight UTC on the last date. The daily series cannot allocate the opening and closing hours precisely. Open bets may settle during those hours. Transfers between tracked compartments cancel in aggregate. Moving money into an untracked asset or account can also affect the difference.
 
+Each feed uses its own last successful read to determine which UTC days are complete. If an update fails after midnight, the unfinished day in the cached response remains excluded. A gap in either daily series withholds the reconciliation until the missing day is available. The separate buyback rate uses the last complete day of the buyback feed.
+
 The supplemental comparison adds the change in canonical USDC held by the Optimism and Base buyback contracts. This distinguishes cash waiting for execution from the cost of purchases already reported. It requires both SafeBoxes at both balance checkpoints. The collector verifies each block number and hash against the saved checkpoint and stores the raw six-decimal USDC amounts in `latest.json → flowReserves`. A missing checkpoint or failed read leaves the supplement unavailable.
+
+When an OVER log scan fails but the bankroll was read at finalized blocks, the job saves just the Optimism and Base block numbers and hashes in `history.json → moneyBlocks`. This lets it verify the USDC comparison independently. The House OVER check still needs the transfer logs.
 
 #### 21 December 2026 reconciliation
 
-Both 21 December snapshots used the same $190,606 reported house result and $65,000 of reported buybacks for the 28 UTC days starting 23 November. The $125,606 expected change stayed fixed. The opening balance snapshot ran on 23 November at 14:38 UTC. The closing snapshot was refreshed during 21 December. [Opening and closing balance history](https://github.com/provatidis/overwatch/blob/a72565a2ff4f83634371ae6b225f2e03b03a8001/data/history.json)
+The 07:52 and 10:58 UTC readings on 21 December used the same $190,606 reported house result and $65,000 of reported buybacks for the 28 UTC days starting 23 November. The $125,606 expected change stayed fixed. The opening balance snapshot ran on 23 November at 14:38 UTC. [Opening and closing balance history](https://github.com/provatidis/overwatch/blob/a72565a2ff4f83634371ae6b225f2e03b03a8001/data/history.json)
 
 | 23 Nov to 21 Dec, USD | 07:52 UTC close | 10:58 UTC close |
 | --- | ---: | ---: |
@@ -107,7 +111,9 @@ Both 21 December snapshots used the same $190,606 reported house result and $65,
 
 The $35,712 revision includes two transfers of 30,000 USDC each from the treasury. At 09:53 UTC the Base treasury funded its round 103 USDC pool. That moved money between two tracked compartments. At 10:03 UTC the Optimism treasury funded its SafeBox. Its reserve grew by 29,800 USDC between the two readings. The difference including SafeBox USDC changed by $5,912. Each calculation uses its own closing ETH and BTC prices to value both endpoints. [Base pool receipt](https://basescan.org/tx/0x2baa7441d563143432f5732758c13ceee9e77351b6b01c031e80c14b5ec7f913) · [Optimism SafeBox receipt](https://optimistic.etherscan.io/tx/0xc4f76a9e7fa570fe0f0337a7710dd87bbce1587ca8db51803f5688d09dbf2c23) · [07:52 snapshot](https://github.com/provatidis/overwatch/blob/798464d58025f67557505bbde4c54b086a59bf7d/data/latest.json) · [10:58 snapshot and round 103 pool address](https://github.com/provatidis/overwatch/blob/a72565a2ff4f83634371ae6b225f2e03b03a8001/data/latest.json)
 
-To reproduce the reserve adjustment, call canonical USDC’s `balanceOf` on each SafeBox at the three saved block numbers in chronological order. Optimism blocks 159922978, 161119918 and 161125488 yield 10,644.332930, 6,244.332930 and 36,044.332930 USDC. Base blocks 61271796, 73239490 and 73295035 yield 3.067596 USDC each. These balances account for $25,400 of the latest full-window difference. The remaining $74,758 has no verified expense attribution. The largest differences between consecutive balance readings were +$206,734 from 14–16 December, −$135,605 from 29–30 November and −$62,409 from 13–14 December. There was no complete 15 December balance reading. [Token and SafeBox addresses](lib/config.js)
+To reproduce the reserve adjustment, call canonical USDC’s `balanceOf` on each SafeBox at the three saved block numbers in chronological order. Optimism blocks 159922978, 161119918 and 161125488 yield 10,644.332930, 6,244.332930 and 36,044.332930 USDC. Base blocks 61271796, 73239490 and 73295035 yield 3.067596 USDC each. At **10:58 UTC** the reserve change accounted for $25,400 of the $100,158 gap. The remaining $74,758 at that reading has no verified expense attribution. The largest differences between consecutive balance readings were +$206,734 from 14–16 December, −$135,605 from 29–30 November and −$62,409 from 13–14 December. There was no complete 15 December balance reading. [Token and SafeBox addresses](lib/config.js)
+
+The [18:44 UTC reading](https://github.com/provatidis/overwatch/blob/d69cc4c99570dec4a2e890d50cee9cb766af2d9c/data/latest.json) reported a stale finalized Base block. Its balance figures imply an unadjusted gap of $123,142, but no matching finalized checkpoints were available to verify the reserves. The 10:58 UTC adjustment applies only to the earlier reading.
 
 ## Alerts
 

@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES, BANK, treasuryFor, bankWallets } from '../lib/config.js';
-import { dailySeries, sumWindow, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, completeDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
+import { dailySeries, sumWindow, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, snapshotDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
 import { money, tokens, fmtDate, ok } from '../lib/format.js';
 import { collectFlowReserves } from '../lib/flow-reserves.js';
 import { browserHistory } from '../lib/browser-history.js';
@@ -1078,7 +1078,7 @@ async function main(now, OUT) {
     adminOver: fresh('admin') ? Math.round(admin.total) : null,
     houseOver: fresh('supply') && fresh('betting') && fresh('admin') && fresh('house') && fresh('swap') ? Math.round(supply.treasury + admin.total + betting.over.total + house.games.over + swap.total) : null,
     swapOver: fresh('swap') ? Math.round(swap.total) : null,
-    moneyAsOf: fresh('house') && fresh('betting') ? now : null,
+    moneyAsOf: ctx.blocks && fresh('house') && fresh('betting') ? now : null,
     walletStable: fresh('house') ? Math.round(house.wallets.stable + house.admin.stable) : null,   // treasury wallets and admin multisigs
     gamesUsdc: fresh('house') ? Math.round(house.games.stable) : null,
     gamesOver: fresh('house') ? Math.round(house.games.over) : null,
@@ -1099,6 +1099,14 @@ async function main(now, OUT) {
       })) : null;
   settle('houseTransfers', transferFresh, null);
   row.houseTransfers = transferFresh;
+  // An OVER log outage need not erase the block evidence for USDC balances.
+  // On a successful scan the same pins are already in the transfer checkpoint.
+  if (!transferFresh && row.moneyAsOf != null) {
+    row.moneyBlocks = Object.fromEntries(Object.keys(OVER.buybackContracts).map(chain => {
+      const { number, hash } = ctx.blocks[chain];
+      return [chain, { number, hash }];
+    }));
+  }
   // Who the house's OVER went to. Best effort: a failed lookup leaves the receipts unlabelled and
   // changes no figure.
   const control = (admin && fresh('admin') ? await step('Overtime signers', () => controlSnapshot(admin)) : null) || prev?.control || null;
@@ -1109,9 +1117,8 @@ async function main(now, OUT) {
   history.sort((a, b) => a.date.localeCompare(b.date));
 
   // Checks run on exactly what gets published (fresh or carried over), on completed days only.
-  const fromRows = rows => (rows || []).map(([t, v]) => ({ t, v }));
-  const rev = revRows ? completeDays(fromRows(revRows), now) : null;
-  const buy = buyRows ? completeDays(fromRows(buyRows), now) : null;
+  const rev = snapshotDays(revRows, sources.revenue, now);
+  const buy = snapshotDays(buyRows, sources.buybacks, now);
   const readings = readingsFromHistory(history);
   const stats = computeStats({ rev, buy, treasury: treasuryRows ? treasuryRows.map(([t, stable]) => ({ t, stable })) : null, readings, overReadings: overReadingsFromHistory(history) });
   const checks = computeChecks(stats).map(c => ({ ...c, stale: c.sources.some(n => !sources[n] || !sources[n].ok) }));

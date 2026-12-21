@@ -5,7 +5,7 @@ import { compareRounds } from './lib/rounds.js';
 import { reserveAdjustment } from './lib/flow-reserves.js';
 import { dashboardBurnComparison } from './lib/burn-comparison.js';
 import {
-  DAY, dailySeries, fromPairs, parseTreasury, treasuryFromRows, readingsFromHistory, overReadingsFromHistory, completeDays, aggregate, periodStart,
+  DAY, dailySeries, snapshotDays, parseTreasury, treasuryFromRows, readingsFromHistory, overReadingsFromHistory, completeDays, aggregate, periodStart,
   periodNext, periodLabel, computeStats, computeChecks, computeFlows, FLOWS_MIN_DAYS, voterGroup, GRADE, RANK
 } from './lib/metrics.js';
 
@@ -1058,8 +1058,8 @@ async function load() {
   if (snap.status === 'fulfilled') {
     const d = state.data = snap.value;
     state.now = d.generatedAt;
-    state.rev = d.revenue ? completeDays(fromPairs(d.revenue), d.generatedAt) : null;
-    state.buy = d.buybacks ? completeDays(fromPairs(d.buybacks), d.generatedAt) : null;
+    state.rev = snapshotDays(d.revenue, d.sources?.revenue, d.generatedAt);
+    state.buy = snapshotDays(d.buybacks, d.sources?.buybacks, d.generatedAt);
     state.treasury = d.treasury ? treasuryFromRows(d.treasury) : null;
     if (state.rev && state.rev.length) notes.push(`Figures run through ${fmtDate(state.rev[state.rev.length - 1].t)}, the last full day.`);
     notes.push(`Snapshot taken ${new Date(d.generatedAt * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC.`);
