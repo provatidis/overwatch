@@ -852,24 +852,38 @@ async function gh(p, method = 'GET', body) {
   return res.status === 204 ? null : res.json();
 }
 
+// A failed refresh can still produce a grade from carried-over figures. Only
+// fresh grades advance the comparison, and only the rate needs a numeric value.
+function alertBaselines(prev, checks = []) {
+  const saved = { ...prev?.alertBaselines };
+  // Snapshots before this map kept only house outflow across failed readings.
+  if (!saved.houseOver && prev?.houseAlertBaseline) saved.houseOver = { state: prev.houseAlertBaseline };
+  for (const c of [...(prev?.checks || []), ...checks]) {
+    if (!c.stale && RANK[c.state] >= 0) {
+      saved[c.id] = c.id === 'rate' ? { state: c.state, value: c.value } : { state: c.state };
+    } else if (!saved[c.id]) {
+      // First comparable Watch or Alert should still open an issue.
+      saved[c.id] = { state: c.id === 'houseOver' || c.state === 'pending' ? 'pending' : 'unknown' };
+    }
+  }
+  return saved;
+}
+
 async function sendAlerts(prev, next) {
   if (!ctx.env.GITHUB_TOKEN || !ctx.env.GITHUB_REPOSITORY || ctx.env.NO_ALERTS === '1' || !prev) return [];
   const sent = [];
   const openIssues = await gh('/issues?state=open&per_page=100');
   const marker = id => `<!-- overwatch:${id} -->`;
 
+  const prior = alertBaselines(prev);
   for (const c of next.checks) {
-    // Only compare fresh, graded checks against a fresh previous reading. A check that wasn't
-    // comparable yet (or had no data) counts as Healthy before, so one that starts out at Watch or
-    // Alert still opens an issue.
-    let before = (prev.checks || []).find(x => x.id === c.id);
-    if (c.id === 'houseOver' && before && (before.stale || before.state === 'unknown')) {
-      before = { state: prev.houseAlertBaseline || 'pending' };
-    }
-    if (!before || c.stale || before.stale) continue;
+    const before = prior[c.id];
+    if (!before || c.stale) continue;
     if (RANK[c.state] < 0 || before.state === c.state) continue;
     const was = Math.max(0, RANK[before.state] ?? 0);
     if (RANK[c.state] > was) {
+      // A legacy stale snapshot may have lost the grade of an existing issue.
+      if (before.state === 'unknown' && openIssues.some(i => i.body?.includes(marker('check:' + c.id)))) continue;
       const title = `${c.title}: ${GRADE[before.state][1]} → ${GRADE[c.state][1]}`;
       const detail = next.alertDetail && next.alertDetail[c.id] ? `\n\n${next.alertDetail[c.id]}` : '';
       await gh('/issues', 'POST', { title: `[OVER watch] ${title}`, body: `${c.text}${detail}\n\n[Open OVER watch](${PAGE_URL})\n\n${marker('check:' + c.id)}` });
@@ -883,12 +897,11 @@ async function sendAlerts(prev, next) {
     }
   }
 
-  // New votes, only when both today's and the previous governance reads are fresh.
   // A buyback raise isn't a worse state, so it gets its own one-off alert.
   const rateNow = next.checks.find(c => c.id === 'rate');
-  const rateBefore = (prev.checks || []).find(c => c.id === 'rate');
+  const rateBefore = prior.rate;
   const raised = THRESHOLDS.buybackRate.raised;
-  if (rateNow && rateBefore && !rateNow.stale && !rateBefore.stale && rateNow.value >= raised && !(rateBefore.value >= raised)) {
+  if (rateNow && !rateNow.stale && ok(rateBefore?.value) && rateBefore.value < raised && rateNow.value >= raised) {
     await gh('/issues', 'POST', { title: '[OVER watch] Buyback rate up', body: `${rateNow.text}\n\n[Open OVER watch](${PAGE_URL})\n\n${marker('rate-up:' + new Date().toISOString().slice(0, 10))}` });
     sent.push('buyback rate up');
   }
@@ -1159,11 +1172,10 @@ async function main(now, OUT) {
       rpcRaw(chain, method, params, { archive: true, tries: 1, timeoutMs: 6500 }))) : null;
   const moves = fresh('supply') ? walletMoves(prev?.supply, supply, prev?.admin, fresh('admin') ? admin : null) : [];
 
-  const houseCheck = checks.find(c => c.id === 'houseOver');
-  const oldCheck = prev?.checks?.find(c => c.id === 'houseOver');
-  const lastHouseGrade = prev?.houseAlertBaseline || (oldCheck && !oldCheck.stale && RANK[oldCheck.state] >= 0 ? oldCheck.state : 'pending');
+  const baselines = alertBaselines(prev, checks);
   const next = {
-    houseAlertBaseline: !houseCheck.stale && RANK[houseCheck.state] >= 0 ? houseCheck.state : lastHouseGrade,
+    alertBaselines: baselines,
+    houseAlertBaseline: baselines.houseOver.state,
     generatedAt: now,
     flowReserves,
     sources,
