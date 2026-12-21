@@ -589,21 +589,25 @@ function renderRounds(result) {
     el('strong', null, `${short} of ${counted}`, summary);
     summary.append(' rounds fell short of covering buybacks. ');
   }
-  if (counted < rows.length) {
-    const n = rows.length - counted;
+  if (counted + missing < rows.length) {
+    const n = rows.length - counted - missing;
     summary.append(`${n} ${n === 1 ? 'round has' : 'rounds have'} zero or unverified spend and ${n === 1 ? 'is' : 'are'} excluded. `);
   }
   summary.append(`Dashboard checked ${fmtDate(observedAt)}.`);
-  if (missing > 0) el('p', 'stale-note', `Waiting for ${missing === 1 ? 'one newer round' : missing + ' newer rounds'}. Figures below end on ${fmtDate(r.end)}.`, panel);
+  if (missing > 0) el('p', 'sub', missing === 1
+    ? `Round ${r.week} is excluded until Overtime’s result is verified.`
+    : `The latest ${missing} rounds are excluded until Overtime’s results are verified.`, panel);
 
   const latest = el('div', 'round-latest', null, panel);
   const title = el('div', null, null, latest);
   el('h3', null, `Round ${r.week}`, title);
-  el('p', 'sub', `${fmtDate(r.start).replace(/ \d{4}$/, '')} – ${fmtDate(r.end)}`, title);
-  const gap = r.revenue - r.buybacks;
-  const comment = r.buybacks == null ? 'Awaiting verified buyback spend' : r.buybacks === 0 ? 'No buybacks'
+  const start = fmtDate(r.start), end = fmtDate(r.end);
+  el('p', 'sub', `${start.slice(-4) === end.slice(-4) ? start.slice(0, -5) : start} – ${end}`, title);
+  const gap = ok(r.revenue) && ok(r.buybacks) ? r.revenue - r.buybacks : null;
+  const comment = r.revenue == null ? 'Awaiting Overtime revenue'
+    : r.buybacks == null ? 'Awaiting verified buyback spend' : r.buybacks === 0 ? 'No buybacks'
     : gap < 0 ? `${dollars(-gap)} short` : gap === 0 ? 'Exactly covered' : `${dollars(gap)} left after buybacks`;
-  el('p', 'round-gap' + (r.buybacks > 0 && gap < 0 ? ' shortfall' : ''), comment, title);
+  el('p', 'round-gap' + (r.buybacks > 0 && ok(gap) && gap < 0 ? ' shortfall' : ''), comment, title);
   const wrap = el('div', 'table-wrap', null, latest);
   table(wrap, ['Monday start', 'Result', 'Buybacks', 'Cover'], [
     ['Round · 15:08:31', dollars(r.revenue), dollars(r.buybacks), coverRatio(r.cover)],

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readScreen } from '../scripts/dashboard/read.mjs';
-import { updateRounds } from '../scripts/rounds.mjs';
+import { readScreen, importScreens, updateRounds } from '../scripts/rounds.mjs';
 import { closedRounds, compareRounds, lastClosed, roundDates } from '../lib/rounds.js';
 
 const day = 86400;
@@ -90,4 +89,29 @@ test('an offline refresh preserves validated results without new calls and rejec
   await assert.rejects(updateRounds({ ...input, reading: { ...record, observedAt: now - 1 } }));
   const partial = { ...snapshot, generatedAt: now - 5 * 3600, sources: { buybacks: { ok: true, asOf: now - 5 * 3600 } } };
   assert.equal((await compareRounds(record, partial, now)).rows[0].cover, null);
+});
+
+test('a new closed week gets its own spend, but no invented Overtime result before import', async () => {
+  const prior = structuredClone(record);
+  prior.weeks.pop();
+  prior.weeks.unshift([116, 1000]);
+  prior.observedAt -= 7 * day;
+  const waiting = await compareRounds(prior, snapshot, now);
+  const r = waiting.rows[0];
+  assert.deepEqual([waiting.counted, waiting.short, waiting.missing], [17, 1, 1]);
+  assert.deepEqual([r.week, r.revenue, r.buybacks, r.cover, r.utcRevenue], [134, null, 16200, null, 33997]);
+  const screen = 'Monday 15:08 UTC to the next Monday\nWeek 134 · Dec 7 – Dec 14\nLIVE\nWEEK VOLUME $2,023,192 ACTIVE USERS 1,116 NEW USERS 456 REVENUE\n$11,894\nAll products';
+  const reading = importScreens(prior, [screen], now);
+  const result = await updateRounds({ saved: prior, reading, snapshot, now });
+  assert.deepEqual(result.record, record);
+  assert.throws(() => importScreens(prior, [screen], roundDates(134).end - 1), /still open/);
+  assert.throws(() => importScreens(prior, [screen.replace('LIVE', 'IN PROGRESS')], now));
+  assert.throws(() => importScreens(prior, [screen.replace('Week 134', 'Week 135')], now));
+  assert.throws(() => importScreens(prior, [screen, screen], now + 7 * day));
+});
+
+test('missing official results age out of the window without replacing the Watch series', async () => {
+  const overdue = await compareRounds(record, snapshot, now + 19 * 7 * day);
+  assert.deepEqual([overdue.rows.length, overdue.counted, overdue.missing], [18, 0, 18]);
+  assert.ok(overdue.rows.every(row => row.revenue == null && row.cover == null));
 });

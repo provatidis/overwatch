@@ -3,8 +3,35 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { rpcRaw } from './snapshot.mjs';
-import { closedRounds } from '../lib/rounds.js';
+import { closedRounds, roundWindow, roundDates, lastClosed, ROUND_COUNT } from '../lib/rounds.js';
 import { collectRoundSpend } from '../lib/round-spend.js';
+
+const label = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+export function readScreen(text, week) {
+  const { start, end } = roundDates(week);
+  const title = `Week ${week} · ${label(start)} – ${label(end)}`;
+  const page = text.replace(/\s+/g, ' ');
+  if (!/Monday 15:08 UTC to the next Monday/i.test(page)) throw new Error('Dashboard cutoff changed');
+  const section = page.split(title)[1]?.split(/All products|Week [0-9]+ ·/i)[0];
+  const value = section?.match(/Week volume.*?Active users.*?New users.*?Revenue\s*([−-]?)\$([0-9]{1,3}(?:,[0-9]{3})*)(?= |$)/i);
+  if (!value || /in progress/i.test(section)) throw new Error(`Missing or open round ${week}`);
+  return [week, (value[1] ? -1 : 1) * Number(value[2].replaceAll(',', ''))];
+}
+
+// A reviewer can save one or more complete weekly screens as plain text.
+// No direct API key, account details, live figures or HTML enter the repository.
+export function importScreens(saved, screens, now) {
+  const weeks = closedRounds(saved, now).map(r => [r.week, r.revenue]);
+  for (const screen of screens) {
+    const week = weeks.at(-1)[0] + 1;
+    if (week > lastClosed(now)) throw new Error(`Round ${week} is still open`);
+    weeks.push(readScreen(screen, week));
+  }
+  const reading = { observedAt: now, weeks: weeks.slice(-ROUND_COUNT) };
+  closedRounds(reading, now);
+  return reading;
+}
 
 export function serialize({ observedAt, weeks, cache }) {
   // One line per reading keeps the weekly data diff reviewable.
@@ -15,7 +42,7 @@ export function serialize({ observedAt, weeks, cache }) {
 
 export async function updateRounds({ saved, reading, snapshot, blocks, rpc, breakdown, now }) {
   const record = reading ?? saved;
-  const rounds = closedRounds(record, now);
+  const rounds = roundWindow(record, now);
   if (reading && reading.observedAt < saved.observedAt) throw new Error('Older dashboard reading');
   if (snapshot?.sources?.buybacks?.ok !== true || snapshot.sources.buybacks.asOf !== snapshot.generatedAt) {
     throw new Error('Buybacks did not refresh');
@@ -36,7 +63,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const file = name => new URL(`../data/${name}.json`, import.meta.url);
   const load = name => readFile(file(name), 'utf8').then(JSON.parse);
   const [saved, snapshot, history] = await Promise.all(['rounds', 'latest', 'history'].map(load));
-  const reading = process.env.OVERTIME_ROUNDS ? JSON.parse(process.env.OVERTIME_ROUNDS) : null;
+  const now = Math.floor(Date.now() / 1000);
+  const screens = await Promise.all(process.argv.slice(2).map(filename => readFile(filename, 'utf8')));
+  const reading = screens.length ? importScreens(saved, screens, now) : null;
+  if (lastClosed(now) > (reading ?? saved).weeks.at(-1)[0]) {
+    console.warn('::warning::New closed rounds are awaiting published revenue. See the weekly comparison in README.md.');
+  }
   const checkpoint = history.at(-1)?.houseTransfers;
   const blocks = checkpoint?.asOf === snapshot.generatedAt ? checkpoint.blocks : null;
   const breakdown = async () => {
@@ -45,7 +77,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return (await res.json()).totalDataChartBreakdown;
   };
   const { record, errors } = await updateRounds({
-    saved, reading, snapshot, blocks, rpc: rpcRaw, breakdown, now: Math.floor(Date.now() / 1000)
+    saved, reading, snapshot, blocks, rpc: rpcRaw, breakdown, now
   });
   await writeFile(file('rounds'), serialize(record));
   console.log(`Dashboard through round ${record.weeks.at(-1)[0]}, read ${new Date(record.observedAt * 1000).toISOString()}`);
