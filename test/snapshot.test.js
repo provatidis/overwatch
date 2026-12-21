@@ -100,6 +100,26 @@ test('when the buybacks feed is down, its check is stale and never alerts', asyn
   assert.equal(w.issues.length, 0);
 });
 
+test('a pending bridge transfer leaves burn history, float and house receipts unchanged', async () => {
+  const w = makeWorld({ autoBuy: false }), dir = await tempDir();
+  const before = await runDay(w, dir, 0);
+  w.locked += 1026;
+  const pending = await runDay(w, dir, 1);
+  assert.equal(pending.next.supply.bridgeGap, 1026);
+  assert.equal(pending.history.at(-1).bridgeGap, 1026);
+  w.supply.base += 1026;
+  const settled = await runDay(w, dir, 2);
+  assert.equal(settled.next.supply.bridgeGap, 0);
+  for (const r of [pending, settled]) {
+    for (const key of ['burned', 'circulating', 'float']) {
+      assert.equal(r.next.supply[key], before.next.supply[key]);
+      assert.equal(r.history.at(-1)[key], before.history.at(-1)[key]);
+    }
+    assert.equal(r.history.at(-1).houseTransfers.burnedRaw, '0');
+    assert.equal(check(r, 'houseOver').value, 0);
+  }
+});
+
 test('a bridge balance that does not match the other chains fails the supply read', async () => {
   const w = makeWorld(), dir = await tempDir();
   await runDay(w, dir, 0);

@@ -12,6 +12,7 @@ import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES, 
 import { dailySeries, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, completeDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
 import { money, tokens, fmtDate, ok } from '../lib/format.js';
 import { browserHistory } from '../lib/browser-history.js';
+import { supplyAccounting } from '../lib/burn-comparison.js';
 import { houseEvidenceMarkdown } from '../lib/house-evidence.js';
 import { MULTICALL3, encodeAggregate3, decodeAggregate3 } from '../lib/multicall.js';
 
@@ -213,23 +214,8 @@ async function supplySnapshot({ discoverHolders = true, def } = {}) {
     }
     chains[chain] = c;
   }
-  // Sanity checks: the Ethereum bridge pool backs exactly the OVER on the other chains, and
-  // circulating supply can't exceed the maximum.
-  const l2 = Object.entries(chains).filter(([k]) => k !== 'ethereum').reduce((s, [, c]) => s + c.total, 0);
-  const locked = chains.ethereum.locked;
-  if (Math.abs(locked - l2) > Math.max(1000, l2 * 0.005)) {
-    throw new Error(`bridge check failed: ${tokens(locked)} locked on Ethereum vs ${tokens(l2)} on the other chains`);
-  }
-  const circulating = Object.values(chains).reduce((s, c) => s + c.total - c.dead - c.locked, 0);
-  if (!(circulating > 0) || circulating > OVER.maxSupply * 1.0001) throw new Error(`circulating supply ${tokens(circulating)} is outside 0–${tokens(OVER.maxSupply)}`);
   const treasury = Object.values(chains).reduce((s, c) => s + c.treasury, 0);
-  return {
-    max: OVER.maxSupply,
-    circulating,
-    burned: OVER.maxSupply - circulating,
-    treasury,
-    chains
-  };
+  return { ...supplyAccounting(chains), treasury, chains };
 }
 
 async function buybackInventorySnapshot() {
@@ -1059,6 +1045,7 @@ async function main(now, OUT) {
     bettingOver: fresh('betting') ? betting.over.total : null,
     circulating: fresh('supply') ? Math.round(supply.circulating) : null,
     burned: fresh('supply') ? Math.round(supply.burned) : null,
+    bridgeGap: fresh('supply') ? Math.round(supply.bridgeGap) : null,
     buybackInventory: fresh('buybackInventory') ? Math.round(inventory) : null,
     float: ok(supply?.float) ? Math.round(supply.float) : null,
     treasuryOver: fresh('supply') ? Math.round(supply.treasury) : null,

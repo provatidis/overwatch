@@ -1,6 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dashboardBurnComparison } from '../lib/burn-comparison.js';
+import { dashboardBurnComparison, supplyAccounting } from '../lib/burn-comparison.js';
+
+function balances() {
+  // 25 Nov 2026 11:02 UTC. A later reading replaced this intraday snapshot.
+  return {
+    ethereum: { total: 69420000, locked: 38373190.537261, dead: 16286937.867638 },
+    optimism: { total: 26201933.418749, locked: 0, dead: 0 },
+    arbitrum: { total: 4742603.177434, locked: 0, dead: 0 },
+    base: { total: 7427627.93166, locked: 0, dead: 0 }
+  };
+}
+
+test('a 1,026 OVER bridge gap is distinct from verified burns and Overtime inventory', () => {
+  const chains = balances(), s = supplyAccounting(chains);
+  assert.equal(s.bridgeGap, 1026.009418);
+  assert.equal(s.burned, 16286937.867638);
+  assert.equal(s.circulating + s.burned, 69420000);
+  const reading = snapshot(200000);
+  Object.assign(reading.supply, s);
+  assert.equal(dashboardBurnComparison(reading).burned, s.burned + 200000);
+  chains.base.total += 2000;
+  assert.deepEqual(supplyAccounting(chains), { ...s, bridgeGap: -973.990582 });
+  chains.base.dead = 200;
+  assert.equal(supplyAccounting(chains).burned, s.burned + 200);
+});
+
+test('missing balances, changed issuance and excessive discrepancies fail closed', () => {
+  for (const change of [
+    c => { delete c.base; }, c => { c.base.dead = null; }, c => { c.base.total = NaN; },
+    c => { c.ethereum.total--; }, c => { c.ethereum.locked += 1e6; }, c => { c.base.dead = c.base.total + 1; }
+  ]) {
+    const c = balances();
+    change(c);
+    assert.throws(() => supplyAccounting(c));
+  }
+});
 
 const generatedAt = 1797839522;
 function snapshot(inventory = 199287.708804) {
