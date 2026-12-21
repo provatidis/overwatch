@@ -23,11 +23,3 @@ jobs:
 
       - name: Unit and scenario tests
         run: npm test
-
-      - name: Check public weekly readings on the runner
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        timeout-minutes: 2
-        run: |
-          npm ci --prefix scripts/dashboard --ignore-scripts --no-audit --no-fund
-          node scripts/dashboard/read.mjs
