@@ -9,12 +9,14 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { OVER, HOUSE, DEAD, LOCKED_NAME, HOLDER_VALUE, THRESHOLDS, CHAIN_NAMES, BANK, treasuryFor, bankWallets } from '../lib/config.js';
-import { dailySeries, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, completeDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
+import { dailySeries, sumWindow, parseTreasury, treasuryToRows, readingsFromHistory, overReadingsFromHistory, completeDays, computeStats, computeChecks, computeFlows, voterGroup, GRADE, RANK, DAY } from '../lib/metrics.js';
 import { money, tokens, fmtDate, ok } from '../lib/format.js';
 import { collectFlowReserves } from '../lib/flow-reserves.js';
 import { browserHistory } from '../lib/browser-history.js';
+import { supplyAccounting } from '../lib/burn-comparison.js';
 import { houseEvidenceMarkdown } from '../lib/house-evidence.js';
 import { MULTICALL3, encodeAggregate3, decodeAggregate3 } from '../lib/multicall.js';
+import { baseDiscoveryUrl, baseHolders } from '../lib/base-holders.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE_URL = 'https://overwatch.day/';
@@ -214,23 +216,8 @@ async function supplySnapshot({ discoverHolders = true, def } = {}) {
     }
     chains[chain] = c;
   }
-  // Sanity checks: the Ethereum bridge pool backs exactly the OVER on the other chains, and
-  // circulating supply can't exceed the maximum.
-  const l2 = Object.entries(chains).filter(([k]) => k !== 'ethereum').reduce((s, [, c]) => s + c.total, 0);
-  const locked = chains.ethereum.locked;
-  if (Math.abs(locked - l2) > Math.max(1000, l2 * 0.005)) {
-    throw new Error(`bridge check failed: ${tokens(locked)} locked on Ethereum vs ${tokens(l2)} on the other chains`);
-  }
-  const circulating = Object.values(chains).reduce((s, c) => s + c.total - c.dead - c.locked, 0);
-  if (!(circulating > 0) || circulating > OVER.maxSupply * 1.0001) throw new Error(`circulating supply ${tokens(circulating)} is outside 0–${tokens(OVER.maxSupply)}`);
   const treasury = Object.values(chains).reduce((s, c) => s + c.treasury, 0);
-  return {
-    max: OVER.maxSupply,
-    circulating,
-    burned: OVER.maxSupply - circulating,
-    treasury,
-    chains
-  };
+  return { ...supplyAccounting(chains), treasury, chains };
 }
 
 async function buybackInventorySnapshot() {
@@ -952,8 +939,13 @@ async function main(now, OUT) {
   }
 
   ctx.blocks = await step('finalized block boundaries', () => finalizedBlocks(now));
-  const series = (name, url, prevRows) => step(name, async () =>
-    checkSeries(name, dailySeries(await getJSON(url)).map(p => [p.t, Math.round(p.v)]), prevRows, now));
+  const series = (name, url, prevRows) => step(name, async () => {
+    const points = dailySeries(await getJSON(url));
+    const rows = checkSeries(name, points.map(p => [p.t, Math.round(p.v)]), prevRows, now);
+    const yesterday = (Math.floor(now / DAY) - 1) * DAY;
+    if (sumWindow(points, yesterday, 90) == null) throw new Error('incomplete or duplicate dates in the last 90 closed days');
+    return rows;
+  });
   const [revFresh, buyFresh, treJ, price, liquidity, governance, poolsFresh, inventoryFresh, swapFresh] = await Promise.all([
     series('house result', 'https://api.llama.fi/summary/fees/overtime?dataType=dailyRevenue&excludeTotalDataChartBreakdown=true', prev && prev.revenue),
     series('buybacks', 'https://api.llama.fi/summary/fees/overtime?dataType=dailyHoldersRevenue&excludeTotalDataChartBreakdown=true', prev && prev.buybacks),
@@ -1019,6 +1011,24 @@ async function main(now, OUT) {
     supplyFresh.house = supplyFresh.treasury + admin.total + betting.over.total + gamesOver + swapOver;
   }
   if (supplyFresh) {
+    // Candidate discovery happens after supply accounting. One pinned
+    // multicall verifies all Base balances without exposing any API key.
+    const base = supplyFresh.chains.base;
+    if (!base.holders?.length && ctx.blocks?.base) {
+      try {
+        const data = await getJSON(baseDiscoveryUrl, {}, 1, 6000);
+        base.holders = await baseHolders(data, async addresses => {
+          const values = await readMany('base', addresses.map(a => ({
+            to: OVER.tokens.base, data: SEL.balanceOf + addrWord(a)
+          })));
+          return values.map(v => v == null ? null : toTokens(v));
+        });
+        base.holderSource = 'GoPlus';
+      } catch {
+        base.holders = null;
+        base.holdersError = [base.holdersError, 'Base holder fallback unavailable'].filter(Boolean).join(', ');
+      }
+    }
     const lower = a => a.toLowerCase();
     const exclude = new Set([
       ...DEAD, ...treasuryFor(), ...Object.values(OVER.buybackContracts), ...Object.values(OVER.swapContracts), ...Object.values(OVER.locked).flat(), ...Object.values(OVER.overPools),
@@ -1060,6 +1070,7 @@ async function main(now, OUT) {
     bettingOver: fresh('betting') ? betting.over.total : null,
     circulating: fresh('supply') ? Math.round(supply.circulating) : null,
     burned: fresh('supply') ? Math.round(supply.burned) : null,
+    bridgeGap: fresh('supply') ? Math.round(supply.bridgeGap) : null,
     buybackInventory: fresh('buybackInventory') ? Math.round(inventory) : null,
     float: ok(supply?.float) ? Math.round(supply.float) : null,
     treasuryOver: fresh('supply') ? Math.round(supply.treasury) : null,
