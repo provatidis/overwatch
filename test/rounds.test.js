@@ -78,6 +78,7 @@ test('malformed, future, incomplete and duplicate dashboard weeks fail validatio
 test('read only the selected round total, including losses, with the expected dates and cutoff', () => {
   const screen = 'Monday 15:08 UTC to the next Monday\nWeek 134 · Dec 7 – Dec 14\nLIVE\nWEEK VOLUME $2,023,192 ACTIVE USERS 1,116 NEW USERS 456 REVENUE\n$11,894\nAll products\nREVENUE $12';
   assert.deepEqual(readScreen(screen, 134), [134, 11894]);
+  assert.deepEqual(readScreen(screen.replace('$11,894', 'ě −$3,603'), 134), [134, -3603]);
   assert.deepEqual(readScreen(screen.replace('$11,894', '−$4,094'), 134), [134, -4094]);
   for (const invalid of ['IN PROGRESS', 'Dec 15', '16:00', '—', '$1.5M']) {
     const old = invalid === 'IN PROGRESS' ? 'LIVE' : invalid === 'Dec 15' ? 'Dec 14' : invalid === '16:00' ? '15:08' : '$11,894';
