@@ -734,3 +734,39 @@ test('today’s own row is not filled in: the run replaces it with a live readin
   assert.deepEqual(r.history.map(h => [h.bank, h.walletStable]), [[3, 2_350_000], [3, 2_350_000]]);
   assert.deepEqual([...new Set((await fillLog(dir)).map(e => e.date))], ['2026-11-20']);
 });
+
+test('a single missing buyback value retains the previous feed and withholds alerts', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  const saved = await runDay(w, dir);
+  w.buyback = t => t === Math.floor(T0 / DAY) * DAY - 16 * DAY ? null : 2300;
+  const today = await runDay(w, dir, 1);
+  assert.deepEqual(today.next.buybacks, saved.next.buybacks);
+  assert.equal(today.next.sources.buybacks.ok, false);
+  assert.equal(check(today, 'cover').stale, true);
+  assert.ok(today.next.errors.some(e => e.includes('90 closed days')));
+  assert.equal(w.issues.length, 0);
+});
+
+test('Base fallback gets candidate addresses only, verifies balances and leaves supply unchanged', async () => {
+  const whale = '0x' + '4'.repeat(40);
+  const w = makeWorld({ autoBuy: false }), dir = await tempDir();
+  w.wallets.base[whale] = 123456;
+  w.wallets.optimism[whale] = 2000;
+  const before = await runDay(w, dir);
+  const fetch = w.fetch;
+  let receivedKey = false;
+  w.fetch = async (url, opts) => {
+    if (!String(url).startsWith('https://api.gopluslabs.io/')) return fetch(url, opts);
+    receivedKey ||= Boolean(opts?.headers?.authorization);
+    return Response.json({ code: 1, result: { [OVER.tokens.base]: { holders: [
+      { address: whale, is_contract: 0, balance: '99000000', tag: 'TokenPool' },
+      { address: whale, is_contract: 0 }, { address: 'invalid', is_contract: 1 }
+    ] } } });
+  };
+  const after = await runDay(w, dir, 1);
+  assert.equal(receivedKey, false);
+  assert.equal(after.next.supply.chains.base.holderSource, 'GoPlus');
+  assert.deepEqual(after.next.supply.chains.base.holders, [{ address: whale, contract: false, name: null, tokens: 123456 }]);
+  assert.equal(after.next.supply.wallets[0].total, 125456);
+  for (const name of ['burned', 'circulating', 'float']) assert.equal(after.next.supply[name], before.next.supply[name]);
+});

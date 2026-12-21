@@ -4,7 +4,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { rpcRaw } from './snapshot.mjs';
 import { closedRounds, roundWindow, roundDates, lastClosed, ROUND_COUNT } from '../lib/rounds.js';
-import { collectRoundSpend } from '../lib/round-spend.js';
+import { collectReceiptDays, collectRoundSpend } from '../lib/round-spend.js';
 
 const label = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -33,11 +33,13 @@ export function importScreens(saved, screens, now) {
   return reading;
 }
 
-export function serialize({ observedAt, weeks, cache }) {
+export function serialize({ observedAt, weeks, cache, receipts }) {
   // One line per reading keeps the weekly data diff reviewable.
   const rows = weeks.map(([n, v]) => `    [${n}, ${v}]`);
-  const days = Object.entries(cache).map(([time, split]) => `    "${time}": ${JSON.stringify(split)}`);
-  return `{\n  "observedAt": ${observedAt},\n  "weeks": [\n${rows.join(',\n')}\n  ],\n  "cache": {\n${days.join(',\n')}\n  }\n}\n`;
+  const map = value => '{\n' + Object.entries(value).map(([time, split]) =>
+    `    "${time}": ${JSON.stringify(split)}`).join(',\n') + '\n  }';
+  return `{\n  "observedAt": ${observedAt},\n  "weeks": [\n${rows.join(',\n')}\n  ],\n  "cache": ${map(cache)}` +
+    (receipts ? `,\n  "receipts": ${map(receipts)}` : '') + '\n}\n';
 }
 
 // Stage outside data/ so a hard stop can never publish a partial JSON file
@@ -55,7 +57,8 @@ export function roundRpc() {
   return (chain, method, params) => rpcRaw(chain, method, params, policy);
 }
 
-export async function updateRounds({ saved, reading, snapshot, blocks, rpc, breakdown, now, checkpoint }) {
+export async function updateRounds({ saved, reading, snapshot, blocks, rpc, breakdown, now, checkpoint,
+  maxReceiptDays = 0, receiptDeadline = Infinity }) {
   const record = reading ?? saved;
   const rounds = roundWindow(record, now);
   if (reading && reading.observedAt < saved.observedAt) throw new Error('Older dashboard reading');
@@ -67,13 +70,30 @@ export async function updateRounds({ saved, reading, snapshot, blocks, rpc, brea
   const bounds = new Set(rounds.flatMap(r => [String(r.start), String(r.end)]));
   const cache = Object.fromEntries(Object.entries(saved.cache || {}).filter(([t]) => bounds.has(t)));
   const input = { rounds: complete, asOf: snapshot.generatedAt, buybacks: snapshot.buybacks, blocks, cache };
-  const withCache = cache => ({ observedAt: record.observedAt, weeks: record.weeks, cache });
+  let receipts = saved.receipts;
+  const withCache = cache => ({ observedAt: record.observedAt, weeks: record.weeks, cache, ...(receipts && { receipts }) });
   let result = await collectRoundSpend(input);
   if (result.errors.length) {
+    let reports = [], breakdownError;
+    try { reports = await breakdown?.(); }
+    catch (e) { breakdownError = `Buyback chain breakdown: ${e.message}`; }
     result = await collectRoundSpend({
-      ...input, rpc, breakdown: await breakdown(),
+      ...input, rpc, breakdown: reports,
       onBoundary: checkpoint && (splits => checkpoint(withCache({ ...splits })))
     });
+    if (breakdownError) result.errors.push(breakdownError);
+  }
+  if (maxReceiptDays > 0) {
+    const ongoing = roundDates(lastClosed(now) + 1);
+    const audit = await collectReceiptDays({
+      ...input, rounds: [...rounds, ongoing], rpc, receipts, maxDays: maxReceiptDays, deadline: receiptDeadline,
+      onDay: async days => {
+        receipts = days;
+        if (checkpoint) await checkpoint(withCache(result.cache));
+      }
+    });
+    receipts = audit.receipts;
+    result.errors.push(...audit.errors);
   }
   return { record: withCache(result.cache), errors: result.errors, disagreements: result.disagreements };
 }
@@ -97,7 +117,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   };
   const save = record => saveRounds(file('rounds'), record);
   const { record, errors, disagreements } = await updateRounds({
-    saved, reading, snapshot, blocks, rpc: roundRpc(), breakdown, now, checkpoint: save
+    saved, reading, snapshot, blocks, rpc: roundRpc(), breakdown, now, checkpoint: save,
+    maxReceiptDays: 4, receiptDeadline: (now + 75) * 1000
   });
   await save(record);
   console.log(`Dashboard through round ${record.weeks.at(-1)[0]}, read ${new Date(record.observedAt * 1000).toISOString()}`);
