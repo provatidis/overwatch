@@ -7164,13 +7164,13 @@
  },
  {
   "date": "2026-12-21",
-  "price": 0.159519,
-  "mcap": 8403734.072601138,
+  "price": 0.159523,
+  "mcap": 8404792.013131022,
   "treasuryStable": 2583466,
   "def": 6,
   "bank": 3,
-  "poolUsdc": 389687,
-  "bettingUsdc": 718390,
+  "poolUsdc": 384867,
+  "bettingUsdc": 717954,
   "bettingOver": 1325146,
   "circulating": 52683062,
   "burned": 16736938,
@@ -7184,7 +7184,7 @@
   "swapOver": 699558,
   "moneyAsOf": null,
   "walletStable": 2881311,
-  "gamesUsdc": 122960,
+  "gamesUsdc": 123002,
   "gamesOver": 410380,
   "eth": [
    327.911,
@@ -7196,8 +7196,8 @@
    2.0324,
    0.0324
   ],
-  "ethPrice": 1477.98,
-  "btcPrice": 44766,
+  "ethPrice": 1475.66,
+  "btcPrice": 44727,
   "liquidityUsd": 585855,
   "volume24h": 6471,
   "checks": {
