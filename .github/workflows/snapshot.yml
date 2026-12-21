@@ -31,13 +31,11 @@ jobs:
       actions: read
     outputs:
       run: ${{ steps.due.outputs.run }}
-      rounds: ${{ steps.dashboard.outputs.rounds }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Read the newest snapshot. An earlier run may have committed one while this run waited.
           ref: ${{ github.ref }}
-          persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -48,16 +46,6 @@ jobs:
         run: node scripts/due.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-
-      # External dashboard access is best effort, isolated from the write job.
-      - name: Read Overtime’s closed rounds
-        id: dashboard
-        if: steps.due.outputs.run != 'false'
-        continue-on-error: true
-        timeout-minutes: 2
-        run: |
-          npm ci --prefix scripts/dashboard --ignore-scripts --no-audit --no-fund
-          node scripts/dashboard/read.mjs
 
   snapshot:
     needs: due
@@ -91,12 +79,11 @@ jobs:
           # Optional: a free key from dev.blockscout.com for holder lists on every chain.
           BLOCKSCOUT_API_KEY: ${{ secrets.BLOCKSCOUT_API_KEY }}
 
-      - name: Reconcile buybacks at the round cutoffs
+      # Supplemental figures only. A delayed Monday split must not block publication.
+      - name: Verify round buybacks against closed UTC days
         continue-on-error: true
         timeout-minutes: 2
         run: node scripts/rounds.mjs
-        env:
-          OVERTIME_ROUNDS: ${{ needs.due.outputs.rounds }}
 
       - name: Commit data
         run: |
