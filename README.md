@@ -39,11 +39,19 @@ The holders table uses the same signer list (`control.signers` in the snapshot) 
 
 - **Completed days only.** DefiLlama pulls Overtime hourly and files each day under its UTC start, so the newest entry is today so far. Revenue and buyback-spend checks stop at the last full day. The house outflow check uses onchain readings at the recorded block boundaries.
 - **One measure at a time.** On 21 Jul 2026 (OIP-265) DefiLlama switched from counting fees and the SafeBox share of profitable pool rounds to the full betting result. The house-result trend check stays “Not comparable yet” until a 90-day window and the 90 days before it both fall after the switch (17 Jan 2027). Bars that mix both measures are starred.
-- **Failures never look like events.** Every onchain read must succeed (a failed balance read never counts as zero), the Ethereum bridge balance must match the supply on the other chains, and circulating supply must stay under the maximum. A source that fails is carried over from the last good snapshot with its own “as of” date, the page says so, and checks that depend on it are marked stale and never alert.
+- **Failures never look like events.** Every onchain read must succeed (a failed balance read never counts as zero), the Ethereum bridge balance must reconcile within the tolerance below, and circulating supply must stay under the maximum. A source that fails is carried over from the last good snapshot with its own “as of” date, the page says so, and checks that depend on it are marked stale and never alert.
 - **Who voted.** Each governance row says whether the vote was cast with the council’s TC-NFTs or with OVER.
 - **Replies are checked, not trusted.** A daily series that comes back empty, shorter than before or more than three days old counts as a failed read. So does an empty proposal list, and new-vote alerts only fire for proposals created after the last good governance read.
 
 The first two comparable inventory-adjusted float readings are from 23 and 24 November 2026. Historical OVER balances were read on Optimism at blocks [159922978](https://optimistic.etherscan.io/block/159922978) and [159966609](https://optimistic.etherscan.io/block/159966609), and on Base at [61271796](https://basescan.org/block/61271796) and [61708101](https://basescan.org/block/61708101). At the original 14:53 UTC reading on the 24th, the two SafeBoxes held 3,064 OVER in total, down from 569,517. Estimated free float rose by 24,445 OVER (+0.07%). A new run on the same date can update the daily reading.
+
+### Burn balances and bridge timing
+
+Burned OVER is the sum of the zero and dead address balances on Ethereum, Optimism, Arbitrum and Base. Circulating supply is the fixed Ethereum issuance of 69,420,000 OVER less those balances. Estimated free float and the Overtime comparison use this same supply. House-funded burns for the outflow grade are still identified by transaction receipts.
+
+The snapshot records `bridgeGap` as Ethereum escrow minus the combined supply on the other three chains. A positive gap means more tokens are locked than represented there. Transfers in transit and different block times can cause either sign. The supply table shows an adjustment when the gap rounds to at least one OVER. If its absolute size exceeds the greater of 1,000 OVER and 0.5% of remote supply, or Ethereum issuance has changed, the reading fails and the last good figures remain visible.
+
+Run `node scripts/verify-burn-history.mjs` in a full Git clone to replay the 30 original daily snapshots through 21 December 2026. Six dates needed corrections to burns, circulating supply and, where available, estimated float. The audit uses the final published reading on each date, preserving actual burns and the original transfer receipts.
 
 ### Comparing Overtime’s dashboard
 

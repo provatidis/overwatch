@@ -681,13 +681,17 @@ function renderSupply() {
   if (comparison) {
     el('p', 'note', `Excluding buyback inventory leaves ${coins(comparison.remaining)} OVER under Overtime’s definition.`, tiles.lastElementChild);
   }
-  // Every burn, from buybacks and from bets placed in OVER, shows up as growth in burned supply.
+  // Bridge locks and mints can be observed at different times.
+  if (ok(sup.bridgeGap) && Math.abs(sup.bridgeGap) >= 0.5) {
+    const direction = sup.bridgeGap > 0 ? 'above' : 'below';
+    el('p', 'note', `Ethereum bridge escrow is ${coins(Math.abs(sup.bridgeGap))} OVER ${direction} supply on the other chains. This gap is excluded from burns.`, tiles.lastElementChild);
+  }
   const burns = state.history.filter(h => ok(h.burned)).map(h => ({ t: Date.parse(h.date) / 1000, v: h.burned }));
   const recent = burns.filter(b => b.t >= burns[burns.length - 1]?.t - 30 * DAY);
   const burnNote = recent.length >= 2
     ? `${tokens(recent[recent.length - 1].v - recent[0].v)} burned since ${fmtDate(recent[0].t)}${ok(price) ? `, about ${money((recent[recent.length - 1].v - recent[0].v) * price)}` : ''}`
     : `${pct(sup.burned / sup.max)} of the maximum. Daily burn shows from the second snapshot.`;
-  tile(tiles, 'Burned so far', tokens(sup.burned), { unit: 'OVER', note: burnNote });
+  tile(tiles, 'Burned so far', tokens(sup.burned), { unit: 'OVER', note: `Held at burn addresses across four chains. ${burnNote}` });
   if (comparison) {
     const note = el('p', 'note', null, tiles.lastElementChild);
     link('https://www.overtimemarkets.xyz/dashboard', 'Overtime’s dashboard', note);
@@ -746,6 +750,9 @@ function renderSupply() {
   const games = (state.data.house && state.data.house.games && state.data.house.games.chains) || {};
   const swaps = (state.data.swap && state.data.swap.chains) || {};
   const rows = Object.entries(sup.chains || {}).map(([chain, c]) => [chainName(chain), tokens(c.total), tokens(c.locked), tokens(c.dead), tokens(c.treasury), adminOn(chain) != null ? tokens(adminOn(chain)) : '—', op[chain] ? tokens(op[chain].idle + op[chain].onBets) : '—', games[chain] ? tokens(games[chain].over) : '—', ok(swaps[chain]) ? tokens(swaps[chain]) : '—', tokens(c.total - c.locked - c.dead)]);
+  if (ok(sup.bridgeGap) && Math.abs(sup.bridgeGap) >= 0.5) {
+    rows.push(['Bridge adjustment', ...Array(8).fill('—'), (sup.bridgeGap > 0 ? '+' : '') + coins(sup.bridgeGap)]);
+  }
   table($('supply-table'), ['Chain', 'Contract supply', 'Locked in bridge', 'Burn addresses', 'Treasury wallets', 'Admin multisigs', 'OVER betting pools', 'Casino & Speed Markets', 'THALES swap', 'Circulating'], rows);
 
   // Largest holders outside the house: not the bridge, a burn address, a treasury wallet, one of

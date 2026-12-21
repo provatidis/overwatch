@@ -54,8 +54,8 @@
   "poolUsdc": 460391,
   "bettingUsdc": 878445,
   "bettingOver": 1697107,
-  "circulating": 53932352,
-  "burned": 15487648,
+  "circulating": 53933062,
+  "burned": 15486938,
   "treasuryOver": 15654317,
   "poolOver": 776365,
   "adminOver": 2119616,
@@ -68,7 +68,8 @@
    "cover": "good",
    "rate": "good",
    "houseOver": "good"
-  }
+  },
+  "bridgeGap": 710
  },
  {
   "date": "2026-11-23",
@@ -231,10 +232,10 @@
   "poolUsdc": 455143,
   "bettingUsdc": 829525,
   "bettingOver": 1692510,
-  "circulating": 53132461,
-  "burned": 16287539,
+  "circulating": 53133062,
+  "burned": 16286938,
   "buybackInventory": 5316,
-  "float": 33458228,
+  "float": 33458829,
   "treasuryOver": 15434317,
   "poolOver": 771778,
   "adminOver": 2119616,
@@ -532,7 +533,8 @@
     }
    ]
   },
-  "bank": 3
+  "bank": 3,
+  "bridgeGap": 601
  },
  {
   "date": "2026-11-25",
@@ -2762,10 +2764,10 @@
   "poolUsdc": 468154,
   "bettingUsdc": 760230,
   "bettingOver": 1455258,
-  "circulating": 53132308,
-  "burned": 16287692,
+  "circulating": 53133062,
+  "burned": 16286938,
   "buybackInventory": 128023,
-  "float": 33340334,
+  "float": 33341088,
   "treasuryOver": 15683475,
   "poolOver": 730033,
   "adminOver": 2119616,
@@ -3027,7 +3029,8 @@
     }
    ]
   },
-  "bank": 3
+  "bank": 3,
+  "bridgeGap": 754
  },
  {
   "date": "2026-12-05",
@@ -3908,10 +3911,10 @@
   "poolUsdc": 480743,
   "bettingUsdc": 815920,
   "bettingOver": 1369001,
-  "circulating": 52682511,
-  "burned": 16737489,
+  "circulating": 52683062,
+  "burned": 16736938,
   "buybackInventory": 11293,
-  "float": 33663260,
+  "float": 33663811,
   "treasuryOver": 15112475,
   "poolOver": 641650,
   "adminOver": 2120303,
@@ -4213,7 +4216,8 @@
     }
    ]
   },
-  "bank": 3
+  "bank": 3,
+  "bridgeGap": 552
  },
  {
   "date": "2026-12-09",
@@ -4224,10 +4228,10 @@
   "poolUsdc": 486627,
   "bettingUsdc": 833091,
   "bettingOver": 1376906,
-  "circulating": 52682559,
-  "burned": 16737441,
+  "circulating": 52683062,
+  "burned": 16736938,
   "buybackInventory": 27953,
-  "float": 33638266,
+  "float": 33638769,
   "treasuryOver": 15112475,
   "poolOver": 651670,
   "adminOver": 2120303,
@@ -4499,7 +4503,8 @@
     }
    ]
   },
-  "bank": 3
+  "bank": 3,
+  "bridgeGap": 503
  },
  {
   "date": "2026-12-10",
@@ -5605,10 +5610,10 @@
   "poolUsdc": 419719,
   "bettingUsdc": 746626,
   "bettingOver": 1382224,
-  "circulating": 52682822,
-  "burned": 16737178,
+  "circulating": 52683062,
+  "burned": 16736938,
   "buybackInventory": 104830,
-  "float": 33555589,
+  "float": 33555830,
   "treasuryOver": 15112475,
   "poolOver": 655280,
   "adminOver": 2120723,
@@ -5880,7 +5885,8 @@
     }
    ]
   },
-  "bank": 3
+  "bank": 3,
+  "bridgeGap": 240
  },
  {
   "date": "2026-12-16",
