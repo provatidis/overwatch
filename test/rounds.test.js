@@ -134,6 +134,37 @@ test('one disputed Monday explains both excluded rounds and leaves UTC totals in
   assert.equal(view.rows[0].utcBuybacks, 16400);
 });
 
+test('a disputed Friday keeps both spend figures and excludes only its round from the coverage count', async () => {
+  const saved = structuredClone(record), data = structuredClone(snapshot);
+  const friday = Date.UTC(2026, 9, 2) / 1000;
+  const { week, start, end } = closedRounds(saved, now).find(row => row.start < friday && row.end > friday);
+  data.buybacks.find(([t]) => t === friday)[1] = 2332;
+  const before = await compareRounds(saved, data, now);
+  const feedRow = before.rows.find(r => r.week === week);
+  assert.equal(feedRow.checkedDays, 0);
+  assert.equal(feedRow.receiptBuybacks, null);
+  assert.equal(before.counted, 18);
+  saved.receipts = {};
+  for (const [t, usd] of data.buybacks) {
+    if (t + day <= start || t > end) continue;
+    const cutoff = Math.floor(start / day) * day === t ? start : Math.floor(end / day) * day === t ? end : t;
+    const split = cutoff === t ? { version: 1, optimism: [0, (t === friday ? 2200 : usd) * 1e6], base: [0, 0] } : saved.cache[cutoff];
+    saved.receipts[t] = { ...split, cutoff, feedMicros: usd * 1e6, checkedAt: now };
+  }
+  const after = await compareRounds(saved, data, now), r = after.rows.find(r => r.week === week);
+  assert.deepEqual(after.receiptDifferences, [{ day: friday, feedUsd: 2332, chainUsd: 2200, weeks: [week] }]);
+  assert.equal(after.counted, 17);
+  assert.equal(after.onchainCount, 1);
+  assert.equal(after.onchainShort, Number(r.revenue < r.receiptBuybacks));
+  assert.equal(r.checkedDays, 8);
+  assert.equal(r.receiptBuybacks, feedRow.buybacks - 132);
+  assert.equal(r.receiptCover, r.revenue / r.receiptBuybacks);
+  assert.equal(r.feedCover, feedRow.cover);
+  assert.equal(r.cover, null);
+  const { record: refreshed } = await updateRounds({ saved, snapshot: data, now, maxReceiptDays: 0 });
+  assert.deepEqual(refreshed.receipts, saved.receipts);
+});
+
 test('the weekly reader falls back immediately and skips a stalled provider for this run only', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async url => {
@@ -149,6 +180,32 @@ test('the weekly reader falls back immediately and skips a stalled provider for 
   assert.equal(calls[2], calls[1]);
   await roundRpc()(...args);
   assert.equal(calls[3], calls[0]);
+});
+
+test('daily receipt checkpoints survive serialization and do not require a separate chain breakdown', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'round-receipts-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, 'data'));
+  const file = pathToFileURL(join(dir, 'data', 'rounds.json'));
+  const saved = structuredClone(record), closing = roundDates(134).end;
+  delete saved.cache[closing];
+  const head = { number: now, timestamp: now };
+  const progress = [];
+  const result = await updateRounds({
+    saved, snapshot, now, maxReceiptDays: 2, blocks: { optimism: head, base: head },
+    breakdown: async () => { throw new Error('unavailable'); },
+    rpc: async (_chain, method, params) => method === 'eth_getBlockByNumber'
+      ? { number: params[0], timestamp: params[0] } : [],
+    checkpoint: async reading => {
+      await saveRounds(file, reading);
+      progress.push(JSON.parse(await readFile(file, 'utf8')));
+    }
+  });
+  assert.ok(result.errors.some(e => e.includes('chain breakdown')));
+  const newest = Math.floor(closing / day) * day;
+  assert.deepEqual(Object.keys(result.record.receipts).map(Number), [newest - day, newest]);
+  assert.deepEqual(progress.at(-2).receipts[newest].optimism, [0, 0]);
+  assert.deepEqual(progress.at(-1), result.record);
 });
 
 test('a stopped job keeps its latest split on disk and resumes with the older Monday', async t => {
