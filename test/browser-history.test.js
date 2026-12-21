@@ -73,3 +73,12 @@ test('first readings, custody changes and missing endpoints keep their published
   assert.equal(visible(compare([row(1), missingBase, broken])).check.state, 'unknown');
   assert.equal(visible(compare([row(1), row(3), broken])).check.state, 'unknown');
 });
+
+test('older compact bankroll readings keep their original collection time', () => {
+  const opening = { ...row(1), walletStable: 0, bettingUsdc: 10 };
+  const compact = browserHistory([opening, row(9), row(16)]);
+  assert.equal(compact[0].houseTransfers, undefined);
+  assert.equal(compact[0].moneyAsOf, opening.houseTransfers.asOf);
+  assert.equal(opening.moneyAsOf, undefined);
+  assert.deepEqual(browserHistory(compact), compact);
+});

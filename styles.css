@@ -161,7 +161,9 @@ h2 { font-size:30px; font-weight:400; letter-spacing:-.04em; line-height:1.16; m
 .flows-line strong { font-weight:600; }
 .flows-wait { margin:0; font-size:14px; line-height:1.55; color:var(--muted); }
 .flows table { max-width:620px; margin-top:8px; }
-.flows td { white-space:normal; }
+.flows > div:not(.table-wrap) td:first-child { white-space:normal; }
+.flows summary { max-width:100%; }
+.flows details table { max-width:none; }
 .check-title { margin:3px 0 0; font-size:15px; }
 .check-title strong { font-weight:600; }
 .check-why { margin:6px 0 0; font-size:14px; line-height:1.5; }
