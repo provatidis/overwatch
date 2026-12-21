@@ -81,9 +81,14 @@ jobs:
 
       # Supplemental figures only. A delayed Monday split must not block publication.
       - name: Verify round buybacks against closed UTC days
+        id: rounds
         continue-on-error: true
         timeout-minutes: 2
-        run: node scripts/rounds.mjs
+        run: timeout --kill-after=5s 100s node scripts/rounds.mjs
+
+      - name: Warn if the weekly comparison stopped early
+        if: ${{ !cancelled() && steps.rounds.outcome == 'failure' }}
+        run: echo "::warning::Weekly buyback checks failed or timed out. Saved cutoffs are retained. The next daily run will resume."
 
       - name: Commit data
         run: |
