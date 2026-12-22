@@ -7208,5 +7208,52 @@
    "houseOver": "unknown (stale)"
   },
   "houseTransfers": null
+ },
+ {
+  "date": "2026-12-22",
+  "price": 0.160382,
+  "mcap": 8449626.46049692,
+  "treasuryStable": 2583534,
+  "def": 6,
+  "bank": 3,
+  "poolUsdc": 345209,
+  "bettingUsdc": 718857,
+  "bettingOver": 1325588,
+  "circulating": 52683062,
+  "burned": 16736938,
+  "bridgeGap": 0,
+  "buybackInventory": 209183,
+  "float": 32605337,
+  "treasuryOver": 15312235,
+  "poolOver": 597393,
+  "adminOver": 2120723,
+  "houseOver": 19868542,
+  "swapOver": 699558,
+  "moneyAsOf": null,
+  "walletStable": 2880922,
+  "gamesUsdc": 124140,
+  "gamesOver": 410438,
+  "eth": [
+   327.911,
+   224.741,
+   30.943
+  ],
+  "btc": [
+   0.2267,
+   2.026,
+   0.0324
+  ],
+  "ethPrice": 1486.51,
+  "btcPrice": 45018,
+  "liquidityUsd": 586273,
+  "volume24h": 6724,
+  "checks": {
+   "bankroll": "good",
+   "trend": "pending",
+   "cover": "good",
+   "rate": "good",
+   "houseOver": "unknown (stale)"
+  },
+  "houseTransfers": null
  }
 ]
