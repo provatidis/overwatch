@@ -95,6 +95,11 @@ function checkSeries(name, rows, prevRows, now) {
 
 // ---------- Onchain reads ----------
 export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut, archive, decode } = {}) {
+  // Historical replays supply their own archive providers.
+  if (ctx.rpc) {
+    const result = await ctx.rpc(chain, method, params);
+    return decode ? decode(result) : result;
+  }
   let last, rangeError;
   const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : (ctx.old || archive) ? [...(OLD_STATE[chain] || []), ...RPCS[chain]] : RPCS[chain];
   for (const url of new Set(urls)) {

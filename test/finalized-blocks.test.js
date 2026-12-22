@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { refreshDue } from '../lib/schedule.js';
+import { historicalHouseReading } from '../scripts/snapshot.mjs';
 import { makeWorld, runDay, tempDir } from './fake-world.js';
 
 function intercept(w, edit) {
@@ -77,4 +78,24 @@ test('future-dated blocks on the first run never create balances or receipts', a
   assert.equal(history.at(-1).walletStable, null);
   assert.equal(history.at(-1).houseTransfers, null);
   assert.ok(next.sources.buybacks.ok);
+});
+
+test('a historical replay reads only from the archive providers it was given', async () => {
+  const w = makeWorld(), dir = await tempDir();
+  const { history } = await runDay(w, dir);
+  const row = history.at(-1), used = new Set();
+  const replay = await historicalHouseReading({
+    blocks: row.houseTransfers.blocks,
+    fetchImpl: async url => { throw new Error('read from an everyday provider: ' + url); },
+    async rpc(chain, method, params) {
+      used.add(chain);
+      const reply = await (await w.fetch('https://archive-' + chain + '.test', { method: 'POST', body: JSON.stringify({ method, params }) })).json();
+      if (reply.error) throw new Error(reply.error.message);
+      return reply.result;
+    }
+  });
+  assert.deepEqual([...used].sort(), ['arbitrum', 'base', 'ethereum', 'optimism']);
+  for (const key of ['houseOver', 'treasuryOver', 'adminOver', 'bettingOver', 'gamesOver', 'swapOver', 'buybackInventory', 'float']) {
+    assert.equal(replay[key], row[key], key);
+  }
 });
