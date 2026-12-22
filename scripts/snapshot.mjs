@@ -94,8 +94,12 @@ function checkSeries(name, rows, prevRows, now) {
 }
 
 // ---------- Onchain reads ----------
-export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut, archive } = {}) {
-  if (ctx.rpc) return ctx.rpc(chain, method, params);
+export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut, archive, decode } = {}) {
+  // Historical replays supply their own archive providers.
+  if (ctx.rpc) {
+    const result = await ctx.rpc(chain, method, params);
+    return decode ? decode(result) : result;
+  }
   let last, rangeError;
   const urls = method === 'eth_getLogs' ? [...(LOG_PROVIDERS[chain] || []), ...RPCS[chain]] : (ctx.old || archive) ? [...(OLD_STATE[chain] || []), ...RPCS[chain]] : RPCS[chain];
   for (const url of new Set(urls)) {
@@ -108,7 +112,9 @@ export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut
       }, tries ?? (ctx.old ? 1 : 2), timeoutMs);
       if (j.error) throw new Error(j.error.message || 'RPC error');
       if (!j.result || j.result === '0x') throw new Error('empty RPC result');
-      return j.result;
+      // Validation belongs here so a successful but unusable response
+      // still gives the next provider a chance.
+      return decode ? decode(j.result) : j.result;
     } catch (e) {
       last = e;
       if (e.name === 'TimeoutError') timedOut?.add(url);
@@ -119,22 +125,42 @@ export async function rpcRaw(chain, method, params, { tries, timeoutMs, timedOut
 }
 const chains = Object.keys(OVER.tokens);
 const DEF = 6;   // the current definition of the history row's figures; see the row in main()
-const blockTag = chain => ctx.blocks?.[chain] ? '0x' + ctx.blocks[chain].number.toString(16) : 'latest';
+function blockTag(chain) {
+  const number = ctx.blocks?.[chain]?.number;
+  if (!Number.isSafeInteger(number) || number < 0) throw new Error(chain + ': no verified block');
+  return '0x' + number.toString(16);
+}
 
-async function readHeader(chain, tag, rpc = rpcRaw) {
-  const b = await rpc(chain, 'eth_getBlockByNumber', [tag, false]);
+function parseHeader(chain, b) {
   if (!/^0x[0-9a-f]+$/i.test(b?.number) || !/^0x[0-9a-f]{64}$/i.test(b.hash) || !/^0x[0-9a-f]+$/i.test(b.timestamp)) {
     throw new Error(`${chain}: incomplete block header`);
   }
-  return { number: Number(BigInt(b.number)), hash: b.hash.toLowerCase(), timestamp: Number(BigInt(b.timestamp)) };
+  const number = Number(b.number), timestamp = Number(b.timestamp);
+  if (!Number.isSafeInteger(number) || !Number.isSafeInteger(timestamp) || /^0x0+$/.test(b.hash)) {
+    throw new Error(chain + ': invalid block header');
+  }
+  return { number, hash: b.hash.toLowerCase(), timestamp };
+}
+async function readHeader(chain, tag, rpc = rpcRaw) {
+  return parseHeader(chain, await rpc(chain, 'eth_getBlockByNumber', [tag, false]));
 }
 async function finalizedBlocks(now) {
-  const entries = await Promise.all(chains.map(async chain => {
-    const header = await readHeader(chain, 'finalized');
-    if (now - header.timestamp > 3600 || header.timestamp > now + 60) throw new Error(`${chain}: outdated finalized block`);
+  const entries = await Promise.allSettled(chains.map(async chain => {
+    const header = await rpcRaw(chain, 'eth_getBlockByNumber', ['finalized', false], {
+      tries: 1, timeoutMs: 10000,
+      decode(raw) {
+        const block = parseHeader(chain, raw);
+        if (now - block.timestamp > 3600 || block.timestamp > now + 60) {
+          throw new Error('outdated finalized block');
+        }
+        return block;
+      }
+    });
     return [chain, header];
   }));
-  return Object.fromEntries(entries);
+  const failures = entries.flatMap((e, i) => e.status === 'rejected' ? [chains[i] + ': ' + e.reason.message] : []);
+  if (failures.length) throw new Error(failures.join(', '));
+  return Object.fromEntries(entries.map(e => e.value));
 }
 const ethCall = async (chain, to, data) => BigInt(await rpcRaw(chain, 'eth_call', [{ to, data }, blockTag(chain)]));
 const storageAt = async (chain, address, slot) => BigInt(await rpcRaw(chain, 'eth_getStorageAt', [address, slot, blockTag(chain)]));
@@ -831,24 +857,38 @@ async function gh(p, method = 'GET', body) {
   return res.status === 204 ? null : res.json();
 }
 
+// A failed refresh can still produce a grade from carried-over figures. Only
+// fresh grades advance the comparison, and only the rate needs a numeric value.
+function alertBaselines(prev, checks = []) {
+  const saved = { ...prev?.alertBaselines };
+  // Snapshots before this map kept only house outflow across failed readings.
+  if (!saved.houseOver && prev?.houseAlertBaseline) saved.houseOver = { state: prev.houseAlertBaseline };
+  for (const c of [...(prev?.checks || []), ...checks]) {
+    if (!c.stale && RANK[c.state] >= 0) {
+      saved[c.id] = c.id === 'rate' ? { state: c.state, value: c.value } : { state: c.state };
+    } else if (!saved[c.id]) {
+      // First comparable Watch or Alert should still open an issue.
+      saved[c.id] = { state: c.id === 'houseOver' || c.state === 'pending' ? 'pending' : 'unknown' };
+    }
+  }
+  return saved;
+}
+
 async function sendAlerts(prev, next) {
   if (!ctx.env.GITHUB_TOKEN || !ctx.env.GITHUB_REPOSITORY || ctx.env.NO_ALERTS === '1' || !prev) return [];
   const sent = [];
   const openIssues = await gh('/issues?state=open&per_page=100');
   const marker = id => `<!-- overwatch:${id} -->`;
 
+  const prior = alertBaselines(prev);
   for (const c of next.checks) {
-    // Only compare fresh, graded checks against a fresh previous reading. A check that wasn't
-    // comparable yet (or had no data) counts as Healthy before, so one that starts out at Watch or
-    // Alert still opens an issue.
-    let before = (prev.checks || []).find(x => x.id === c.id);
-    if (c.id === 'houseOver' && before && (before.stale || before.state === 'unknown')) {
-      before = { state: prev.houseAlertBaseline || 'pending' };
-    }
-    if (!before || c.stale || before.stale) continue;
+    const before = prior[c.id];
+    if (!before || c.stale) continue;
     if (RANK[c.state] < 0 || before.state === c.state) continue;
     const was = Math.max(0, RANK[before.state] ?? 0);
     if (RANK[c.state] > was) {
+      // A legacy stale snapshot may have lost the grade of an existing issue.
+      if (before.state === 'unknown' && openIssues.some(i => i.body?.includes(marker('check:' + c.id)))) continue;
       const title = `${c.title}: ${GRADE[before.state][1]} → ${GRADE[c.state][1]}`;
       const detail = next.alertDetail && next.alertDetail[c.id] ? `\n\n${next.alertDetail[c.id]}` : '';
       await gh('/issues', 'POST', { title: `[OVER watch] ${title}`, body: `${c.text}${detail}\n\n[Open OVER watch](${PAGE_URL})\n\n${marker('check:' + c.id)}` });
@@ -862,12 +902,11 @@ async function sendAlerts(prev, next) {
     }
   }
 
-  // New votes, only when both today's and the previous governance reads are fresh.
   // A buyback raise isn't a worse state, so it gets its own one-off alert.
   const rateNow = next.checks.find(c => c.id === 'rate');
-  const rateBefore = (prev.checks || []).find(c => c.id === 'rate');
+  const rateBefore = prior.rate;
   const raised = THRESHOLDS.buybackRate.raised;
-  if (rateNow && rateBefore && !rateNow.stale && !rateBefore.stale && rateNow.value >= raised && !(rateBefore.value >= raised)) {
+  if (rateNow && !rateNow.stale && ok(rateBefore?.value) && rateBefore.value < raised && rateNow.value >= raised) {
     await gh('/issues', 'POST', { title: '[OVER watch] Buyback rate up', body: `${rateNow.text}\n\n[Open OVER watch](${PAGE_URL})\n\n${marker('rate-up:' + new Date().toISOString().slice(0, 10))}` });
     sent.push('buyback rate up');
   }
@@ -939,6 +978,9 @@ async function main(now, OUT) {
   }
 
   ctx.blocks = await step('finalized block boundaries', () => finalizedBlocks(now));
+  // Cross-chain totals require the full set of verified heights. Leave
+  // unrelated feeds running, and let settle() mark cached balances stale.
+  const chainStep = (name, fn) => ctx.blocks ? step(name, fn) : null;
   const series = (name, url, prevRows) => step(name, async () => {
     const points = dailySeries(await getJSON(url));
     const rows = checkSeries(name, points.map(p => [p.t, Math.round(p.v)]), prevRows, now);
@@ -957,9 +999,9 @@ async function main(now, OUT) {
     step('price', priceSnapshot),
     step('liquidity', liquiditySnapshot),
     step('governance', governanceSnapshot),
-    step('betting pools', poolSnapshot),
-    step('buyback inventory', buybackInventorySnapshot),
-    step('THALES swap contracts', swapSnapshot)
+    chainStep('betting pools', poolSnapshot),
+    chainStep('buyback inventory', buybackInventorySnapshot),
+    chainStep('THALES swap contracts', swapSnapshot)
   ]);
 
   // Each source is either fresh today or carried over from the last good snapshot with its own
@@ -986,16 +1028,16 @@ async function main(now, OUT) {
   let priceData = price;
   if (priceData && !(priceData.mcap > 0) && treJ && Number(treJ.mcap) > 0) priceData.mcap = Number(treJ.mcap);
   priceData = settle('price', priceData, prev && prev.price);
-  const supplyFresh = await step('supply', supplySnapshot);
-  const overPools = settle('overPools', await step('OVER pools', overPoolSnapshot), prev && prev.overPools);
-  const capital = await step('betting money', capitalSnapshot);
+  const supplyFresh = await chainStep('supply', supplySnapshot);
+  const overPools = settle('overPools', await chainStep('OVER pools', overPoolSnapshot), prev && prev.overPools);
+  const capital = await chainStep('betting money', capitalSnapshot);
   const bettingFresh = summarizeCapital(capital);
   if (capital && !bettingFresh) ctx.errors.push('betting money: not every pool was read in full');
   const betting = settle('betting', bettingFresh, prev && prev.betting);
-  const contractsFresh = await step('pool contracts', contractWatch);
+  const contractsFresh = await chainStep('pool contracts', contractWatch);
   const contracts = settle('contracts', contractsFresh ? carryContracts(prev && prev.contracts, contractsFresh, now) : null, prev && prev.contracts);
-  const admin = settle('admin', contracts ? await step('admin multisigs', () => adminSnapshot(contracts)) : null, prev && prev.admin);
-  const [houseFresh, majorsFresh] = await Promise.all([step('house money', houseSnapshot), step('ETH and BTC prices', majorPrices)]);
+  const admin = settle('admin', contracts ? await chainStep('admin multisigs', () => adminSnapshot(contracts)) : null, prev && prev.admin);
+  const [houseFresh, majorsFresh] = await Promise.all([chainStep('house money', houseSnapshot), step('ETH and BTC prices', majorPrices)]);
   const house = settle('house', houseFresh, prev && prev.house);
   const majors = settle('majors', majorsFresh, prev && prev.majors);
   // The house's own OVER isn't free float: the treasury wallets, Overtime's admin multisigs, its
@@ -1113,14 +1155,19 @@ async function main(now, OUT) {
   const owned = transferFresh && fresh('admin') ? await step('recipient owners', () => recipientControl(transferFresh.events, admin, control)) : null;
   if (owned && owned.length) row.houseOwned = owned;
   const i = history.findIndex(h => h.date === date);
-  if (i >= 0) history[i] = row; else history.push(row);
+  // Keep the entire earlier observation together on a failed intraday
+  // refresh. Never attach an old transfer checkpoint to new balances.
+  const keepPrior = !ctx.blocks && i >= 0 && (history[i].houseTransfers || history[i].moneyBlocks);
+  if (i < 0) history.push(row);
+  else if (!keepPrior) history[i] = row;
   history.sort((a, b) => a.date.localeCompare(b.date));
 
   // Checks run on exactly what gets published (fresh or carried over), on completed days only.
   const rev = snapshotDays(revRows, sources.revenue, now);
   const buy = snapshotDays(buyRows, sources.buybacks, now);
   const readings = readingsFromHistory(history);
-  const stats = computeStats({ rev, buy, treasury: treasuryRows ? treasuryRows.map(([t, stable]) => ({ t, stable })) : null, readings, overReadings: overReadingsFromHistory(history) });
+  const stats = computeStats({ rev, buy, treasury: treasuryRows ? treasuryRows.map(([t, stable]) => ({ t, stable })) : null, readings,
+    overReadings: keepPrior ? [] : overReadingsFromHistory(history) });
   const checks = computeChecks(stats).map(c => ({ ...c, stale: c.sources.some(n => !sources[n] || !sources[n].ok) }));
   row.checks = Object.fromEntries(checks.map(c => [c.id, c.stale ? `${c.state} (stale)` : c.state]));
   const flows = computeFlows(readings, rev, buy);
@@ -1130,11 +1177,10 @@ async function main(now, OUT) {
       rpcRaw(chain, method, params, { archive: true, tries: 1, timeoutMs: 6500 }))) : null;
   const moves = fresh('supply') ? walletMoves(prev?.supply, supply, prev?.admin, fresh('admin') ? admin : null) : [];
 
-  const houseCheck = checks.find(c => c.id === 'houseOver');
-  const oldCheck = prev?.checks?.find(c => c.id === 'houseOver');
-  const lastHouseGrade = prev?.houseAlertBaseline || (oldCheck && !oldCheck.stale && RANK[oldCheck.state] >= 0 ? oldCheck.state : 'pending');
+  const baselines = alertBaselines(prev, checks);
   const next = {
-    houseAlertBaseline: !houseCheck.stale && RANK[houseCheck.state] >= 0 ? houseCheck.state : lastHouseGrade,
+    alertBaselines: baselines,
+    houseAlertBaseline: baselines.houseOver.state,
     generatedAt: now,
     flowReserves,
     sources,
