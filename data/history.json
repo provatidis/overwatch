@@ -7211,17 +7211,17 @@
  },
  {
   "date": "2026-12-22",
-  "price": 0.159883,
-  "mcap": 8422764.401409619,
+  "price": 0.159807,
+  "mcap": 8419131.321018146,
   "treasuryStable": 2582999,
   "def": 6,
   "bank": 3,
-  "poolUsdc": 442717,
-  "bettingUsdc": 743141,
+  "poolUsdc": 442633,
+  "bettingUsdc": 742946,
   "bettingOver": 1328803,
   "circulating": 52683062,
   "burned": 16736938,
-  "bridgeGap": 478,
+  "bridgeGap": 263,
   "buybackInventory": 212894,
   "float": 32598411,
   "treasuryOver": 15312235,
@@ -7229,9 +7229,9 @@
   "adminOver": 2120723,
   "houseOver": 19871757,
   "swapOver": 699558,
-  "moneyAsOf": 1797922467,
+  "moneyAsOf": 1797923043,
   "walletStable": 2880932,
-  "gamesUsdc": 123937,
+  "gamesUsdc": 123934,
   "gamesOver": 410438,
   "eth": [
    327.911,
@@ -7243,10 +7243,10 @@
    2.0463,
    0.0324
   ],
-  "ethPrice": 1454.07,
-  "btcPrice": 44813,
-  "liquidityUsd": 586131,
-  "volume24h": 7178,
+  "ethPrice": 1447.36,
+  "btcPrice": 44690,
+  "liquidityUsd": 586468,
+  "volume24h": 7220,
   "checks": {
    "bankroll": "good",
    "trend": "pending",
@@ -7257,28 +7257,28 @@
   "houseTransfers": {
    "blocks": {
     "ethereum": {
-     "number": 26684205,
-     "hash": "0x9a09083a04a5ad814b5a35d6499a650a05a8dfa0037f19d2f000737d1125e282",
-     "timestamp": 1797921623
+     "number": 26684236,
+     "hash": "0xd1e0f6e5b1d8aed6528b7913e8698e20948e93da9c9aff6099c35d6afd37cacc",
+     "timestamp": 1797922007
     },
     "optimism": {
-     "number": 161161209,
-     "hash": "0x36ebeecd3d7a090d57879af712a8145d16c039e4de7bb767cc93da60f89fcafd",
-     "timestamp": 1797921195
+     "number": 161161561,
+     "hash": "0xc6789717140bb880939b0db38009513aeb4e39c78c78ba8f0b80b83274f91967",
+     "timestamp": 1797921899
     },
     "arbitrum": {
-     "number": 535590886,
-     "hash": "0x6059255229e8c84e2ed13880e770890c9949520c9e95ad97e19fa648560ac4d1",
-     "timestamp": 1797921607
+     "number": 535592167,
+     "hash": "0x516abb97de393da430f0fc0413b5445d6b7ab827a3f191e4a8920f05a8894091",
+     "timestamp": 1797921948
     },
     "base": {
-     "number": 73654175,
-     "hash": "0xb19b479567082322373cbfa5401a1f052833fa21d7d973c91adcc4cfd5cf7cea",
-     "timestamp": 1797921210
+     "number": 73658100,
+     "hash": "0x292ad45441592ec563fe2ebca68fd8554ecd4372a102097c236f7a28ddc37090",
+     "timestamp": 1797921995
     }
    },
    "startDate": "2026-12-16",
-   "asOf": 1797922467,
+   "asOf": 1797923043,
    "ownersByChain": {
     "ethereum": [
      "0x1777c6d588fd931751762836811529c0073d6376",
