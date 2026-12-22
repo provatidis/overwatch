@@ -9,19 +9,7 @@ export const DASHBOARD = 'https://www.overtimemarkets.xyz/dashboard?tab=weekly';
 const formatDay = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dollar = /^[−-]?\$(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/;
 
-function checkedReading(saved, observedAt, weeks, now) {
-  const previous = closedRounds(saved, now);
-  const reading = { observedAt, weeks };
-  const current = closedRounds(reading, now);
-  if (observedAt < saved.observedAt || current.at(-1).week !== lastClosed(observedAt)) throw new Error('Stale dashboard reading');
-  const values = new Map(weeks);
-  const overlap = previous.filter(r => values.has(r.week));
-  if (!overlap.length) throw new Error('No overlap with saved rounds for verification');
-  for (const r of overlap) if (values.get(r.week) !== r.revenue) throw new Error(`Published revenue changed for round ${r.week}; review required`);
-  return reading;
-}
-
-export function importDashboardExport(saved, payload, now) {
+function compareExport(saved, payload, now, { includeRevisions = false } = {}) {
   if (payload?.source !== DASHBOARD || payload.cutoff !== 'Monday 15:08 UTC to the next Monday' || !Array.isArray(payload.rounds) || payload.rounds.length !== ROUND_COUNT) throw new Error('Invalid weekly dashboard export');
   const weeks = payload.rounds.map(({ week, title, amount }) => {
     if (!Number.isSafeInteger(week)) throw new Error('Invalid week number');
@@ -29,7 +17,23 @@ export function importDashboardExport(saved, payload, now) {
     if (title !== `Week ${week} · ${formatDay(start)} – ${formatDay(end)}` || typeof amount !== 'string' || !dollar.test(amount)) throw new Error(`Invalid headline for round ${week}`);
     return [week, Number(amount.replace(/[,$]/g, '').replace('−', '-'))];
   });
-  return checkedReading(saved, payload.observedAt, weeks, now);
+  const { observedAt } = payload;
+  const reading = { observedAt, weeks };
+  const current = closedRounds(reading, now);
+  const previous = new Map(closedRounds(saved, now).map(r => [r.week, r.revenue]));
+  if (observedAt < saved.observedAt || current.at(-1).week !== lastClosed(observedAt)) throw new Error('Stale dashboard reading');
+  if (!current.some(r => previous.has(r.week))) throw new Error('No overlap with saved rounds for verification');
+  const changes = current.filter(r => previous.get(r.week) !== r.revenue);
+  const revisions = changes.filter(r => previous.has(r.week));
+  if (revisions.length && includeRevisions !== true) {
+    const rounds = revisions.length === 1 ? 'round' : 'rounds';
+    throw new Error(`Published revenue changed for ${rounds} ${revisions.map(r => r.week).join(', ')}. Verify the changes and use --review FILE --include-revisions.`);
+  }
+  return { reading, previous, changes, revisions };
+}
+
+export function importDashboardExport(saved, payload, now) {
+  return compareExport(saved, payload, now).reading;
 }
 
 // Embedded verbatim in the bookmark. Read the selected public headline, scoped
@@ -57,7 +61,8 @@ export async function collectHeadlines(doc, source, observedAt, latest, count) {
         const text = section.innerText.replace(/\s+/g, ' ');
         if (!/\bWeek volume\b/i.test(text)) continue;
         if (/in progress/i.test(text)) throw new Error(`Round ${week} is still open.`);
-        amount = text.match(/Week volume\b.*?Active users\b.*?New users\b.*?Revenue\s*([−-]?\$(?:0|[1-9]\d{0,2}(?:,\d{3})*))(?=\s|$)/i)?.[1];
+        // The dashboard's information icon can appear as ě in copied text.
+        amount = text.match(/Week volume\b.*?Active users\b.*?New users\b.*?Revenue\s*(?:ě\s*)?([−-]?\$(?:0|[1-9]\d{0,2}(?:,\d{3})*))(?=\s|$)/i)?.[1];
         break;
       }
     }
@@ -93,16 +98,17 @@ function github(method, path, body) {
   return JSON.parse(execFileSync('gh', args, { input: body && JSON.stringify(body), encoding: 'utf8' }));
 }
 
-export function proposeReading(payload, now, api = github) {
+export function proposeReading(payload, now, api = github, options) {
   const base = api('GET', 'git/ref/heads/main').object.sha;
   const file = 'contents/data/rounds.json';
   const original = api('GET', file + '?ref=' + base);
   const saved = JSON.parse(Buffer.from(original.content, 'base64').toString('utf8'));
-  const reading = importDashboardExport(saved, payload, now);
-  const numbers = reading.weeks.filter(([n]) => n > saved.weeks.at(-1)[0]);
-  if (!numbers.length) return 'No new closed rounds.';
-  const through = numbers.at(-1)[0], branch = 'data/weekly-revenue-' + through;
-  const title = 'Review Overtime revenue through round ' + through;
+  const { reading, previous, changes, revisions } = compareExport(saved, payload, now, options);
+  if (!changes.length) return 'No new closed rounds.';
+  const through = reading.weeks.at(-1)[0];
+  const suffix = revisions.length ? '-revisions-' + reading.observedAt : '';
+  const branch = 'data/weekly-revenue-' + through + suffix;
+  const title = `Review ${revisions.length ? 'revised ' : ''}Overtime revenue through round ${through}`;
   const content = Buffer.from(serialize({ ...saved, ...reading })).toString('base64');
   let committed = false;
   try {
@@ -123,19 +129,23 @@ export function proposeReading(payload, now, api = github) {
     }
   }
   if (!committed) api('PUT', file, { message: title, content, branch, sha: original.sha });
-  const body = 'Check the following closed results against the [weekly dashboard](' + DASHBOARD + ').\n\n' +
-    numbers.map(([n, revenue]) => '- Round ' + n + ' earned ' + revenue.toLocaleString('en-US') + ' USD').join('\n') +
-    '\n\nReading taken ' + new Date(reading.observedAt * 1000).toISOString() + '. All overlapping results agree with the prior reading.';
+  const body = 'Check these closed results against the [weekly dashboard](' + DASHBOARD + ').\n\n' +
+    '| Round | Previous USD | Proposed USD |\n| --- | ---: | ---: |\n' +
+    changes.map(({ week, revenue }) => `| ${week} | ${previous.get(week)?.toLocaleString('en-US') ?? 'New'} | ${revenue.toLocaleString('en-US')} |`).join('\n') +
+    '\n\nReading taken ' + new Date(reading.observedAt * 1000).toISOString() + '. ' +
+    (revisions.length ? 'Verify every revision before merging.' : 'All overlapping results agree with the prior reading.');
   return api('POST', 'pulls', { title, body, head: branch, base: 'main', draft: true }).html_url;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, input, ...extra] = process.argv.slice(2);
+  const includeRevisions = extra.length === 1 && extra[0] === '--include-revisions';
   if (mode === '--bookmark' && !input) console.log(bookmarkHtml());
-  else if (mode === '--review' && input && !extra.length) {
-    console.log(proposeReading(JSON.parse(await readFile(input, 'utf8')), Math.floor(Date.now() / 1000)));
+  else if (mode === '--review' && input && (!extra.length || includeRevisions)) {
+    const payload = JSON.parse(await readFile(input, 'utf8'));
+    console.log(proposeReading(payload, Math.floor(Date.now() / 1000), github, { includeRevisions }));
   } else {
-    if (extra.length || mode !== '--import' || !input) throw new Error('Usage: weekly-revenue.mjs --bookmark | --import FILE | --review FILE');
+    if (extra.length || mode !== '--import' || !input) throw new Error('Usage: weekly-revenue.mjs --bookmark | --import FILE | --review FILE [--include-revisions]');
     const file = new URL('../data/rounds.json', import.meta.url);
     const saved = JSON.parse(await readFile(file, 'utf8'));
     const now = Math.floor(Date.now() / 1000);
