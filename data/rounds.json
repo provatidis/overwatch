@@ -168,6 +168,7 @@
     "1797552000": {"version":1,"cutoff":1797552000,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1797638400": {"version":1,"cutoff":1797638400,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
     "1797724800": {"version":1,"cutoff":1797724800,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
-    "1797811200": {"version":1,"cutoff":1797865711,"checkedAt":1797922467,"feedMicros":2200000000,"optimism":[1400000000,800000000],"base":[0,0]}
+    "1797811200": {"version":1,"cutoff":1797865711,"checkedAt":1797922467,"feedMicros":2200000000,"optimism":[1400000000,800000000],"base":[0,0]},
+    "1797897600": {"version":1,"cutoff":1797897600,"checkedAt":1798044750,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]}
   }
 }
