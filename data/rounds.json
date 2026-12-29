@@ -21,7 +21,6 @@
     [135, -2263]
   ],
   "cache": {
-    "1786979311": {"version":1,"optimism":[1400000000,800000000],"base":[0,0]},
     "1787584111": {"version":1,"optimism":[1600000000,800000000],"base":[0,0]},
     "1788188911": {"version":1,"optimism":[1600000000,800000000],"base":[0,0]},
     "1788793711": {"version":1,"optimism":[1400000000,800000000],"base":[0,0]},
@@ -39,16 +38,10 @@
     "1796051311": {"version":1,"optimism":[1400000000,1000000000],"base":[0,0]},
     "1796656111": {"version":1,"optimism":[1600000000,800000000],"base":[0,0]},
     "1797260911": {"version":1,"optimism":[1400000000,800000000],"base":[0,0]},
-    "1797865711": {"version":1,"optimism":[1400000000,800000000],"base":[0,0]}
+    "1797865711": {"version":1,"optimism":[1400000000,800000000],"base":[0,0]},
+    "1798470511": {"version":1,"optimism":[1400000000,1000000000],"base":[0,0]}
   },
   "receipts": {
-    "1786924800": {"version":1,"cutoff":1786979311,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[1400000000,800000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1787011200": {"version":1,"cutoff":1787011200,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1787097600": {"version":1,"cutoff":1787097600,"checkedAt":1797850704,"feedMicros":1600000000,"optimism":[0,1600000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1787184000": {"version":1,"cutoff":1787184000,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1787270400": {"version":1,"cutoff":1787270400,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1787356800": {"version":1,"cutoff":1787356800,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1787443200": {"version":1,"cutoff":1787443200,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1787529600": {"version":1,"cutoff":1787584111,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[1600000000,800000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1787616000": {"version":1,"cutoff":1787616000,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1787702400": {"version":1,"cutoff":1787702400,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
@@ -145,10 +138,10 @@
     "1795564800": {"version":1,"cutoff":1795564800,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1795651200": {"version":1,"cutoff":1795651200,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
     "1795737600": {"version":1,"cutoff":1795737600,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
-    "1795824000": {"version":1,"cutoff":1795824000,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
-    "1795910400": {"version":1,"cutoff":1795910400,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
+    "1795824000": {"version":1,"cutoff":1795824000,"checkedAt":1798516768,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
+    "1795910400": {"version":1,"cutoff":1795910400,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
     "1795996800": {"version":1,"cutoff":1796051311,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[1400000000,1000000000],"base":[0,0]},
-    "1796083200": {"version":1,"cutoff":1796083200,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
+    "1796083200": {"version":1,"cutoff":1796083200,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
     "1796169600": {"version":1,"cutoff":1796169600,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1796256000": {"version":1,"cutoff":1796256000,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1796342400": {"version":1,"cutoff":1796342400,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
@@ -174,6 +167,7 @@
     "1798070400": {"version":1,"cutoff":1798070400,"checkedAt":1798185873,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
     "1798156800": {"version":1,"cutoff":1798156800,"checkedAt":1798281352,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1798243200": {"version":1,"cutoff":1798243200,"checkedAt":1798357561,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
-    "1798329600": {"version":1,"cutoff":1798329600,"checkedAt":1798447960,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]}
+    "1798329600": {"version":1,"cutoff":1798329600,"checkedAt":1798447960,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
+    "1798416000": {"version":1,"cutoff":1798470511,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[1400000000,1000000000],"base":[0,0]}
   }
 }
