@@ -85,7 +85,7 @@
     "1790985600": {"version":1,"cutoff":1790985600,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1791072000": {"version":1,"cutoff":1791072000,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1791158400": {"version":1,"cutoff":1791212911,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[1600000000,800000000],"base":[0,0],"baseSource":"lastBuyback"},
-    "1791244800": {"version":1,"cutoff":1791244800,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
+    "1791244800": {"version":1,"cutoff":1791244800,"checkedAt":1798602257,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
     "1791331200": {"version":1,"cutoff":1791331200,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1791417600": {"version":1,"cutoff":1791417600,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
     "1791504000": {"version":1,"cutoff":1791504000,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0],"baseSource":"lastBuyback"},
@@ -168,6 +168,7 @@
     "1798156800": {"version":1,"cutoff":1798156800,"checkedAt":1798281352,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1798243200": {"version":1,"cutoff":1798243200,"checkedAt":1798357561,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
     "1798329600": {"version":1,"cutoff":1798329600,"checkedAt":1798447960,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
-    "1798416000": {"version":1,"cutoff":1798470511,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[1400000000,1000000000],"base":[0,0]}
+    "1798416000": {"version":1,"cutoff":1798470511,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[1400000000,1000000000],"base":[0,0]},
+    "1798502400": {"version":1,"cutoff":1798502400,"checkedAt":1798602257,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]}
   }
 }
