@@ -137,7 +137,7 @@
     "1795478400": {"version":1,"cutoff":1795478400,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
     "1795564800": {"version":1,"cutoff":1795564800,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1795651200": {"version":1,"cutoff":1795651200,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
-    "1795737600": {"version":1,"cutoff":1795737600,"checkedAt":1797850704,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
+    "1795737600": {"version":1,"cutoff":1795737600,"checkedAt":1798716767,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
     "1795824000": {"version":1,"cutoff":1795824000,"checkedAt":1798516768,"feedMicros":2200000000,"optimism":[0,2400000000],"base":[0,0]},
     "1795910400": {"version":1,"cutoff":1795910400,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
     "1795996800": {"version":1,"cutoff":1796051311,"checkedAt":1797850704,"feedMicros":2400000000,"optimism":[1400000000,1000000000],"base":[0,0]},
@@ -169,6 +169,7 @@
     "1798243200": {"version":1,"cutoff":1798243200,"checkedAt":1798357561,"feedMicros":2400000000,"optimism":[0,2200000000],"base":[0,0]},
     "1798329600": {"version":1,"cutoff":1798329600,"checkedAt":1798447960,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]},
     "1798416000": {"version":1,"cutoff":1798470511,"checkedAt":1798516768,"feedMicros":2400000000,"optimism":[1400000000,1000000000],"base":[0,0]},
-    "1798502400": {"version":1,"cutoff":1798502400,"checkedAt":1798602257,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]}
+    "1798502400": {"version":1,"cutoff":1798502400,"checkedAt":1798602257,"feedMicros":2200000000,"optimism":[0,2200000000],"base":[0,0]},
+    "1798588800": {"version":1,"cutoff":1798588800,"checkedAt":1798716767,"feedMicros":2400000000,"optimism":[0,2400000000],"base":[0,0]}
   }
 }
